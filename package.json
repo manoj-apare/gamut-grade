@@ -12,8 +12,8 @@
     "colord": "^2.9.3"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^5.0.0",
-    "vite": "^8.1.5",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "vite": "^8.0.0",
     "vitest": "^4.1.10"
   }
 }
