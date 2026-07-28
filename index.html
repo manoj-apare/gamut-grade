@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Color Harmony Generator</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="app" class="app-container">
+    <header class="app-header">
+      <h1>Color Harmony</h1>
+      <p class="subtitle">Generate color recipes from your photos</p>
+    </header>
+
+    <main class="app-main">
+      <!-- Phase sections -->
+      <section id="uploadSection" class="phase-section">
+        <h2>Step 1: Upload Photo</h2>
+        <div id="imageUploadContainer"></div>
+      </section>
+
+      <section id="pickerSection" class="phase-section" style="display: none;">
+        <h2>Step 2: Pick Colors from Photo</h2>
+        <div id="colorPickerContainer"></div>
+      </section>
+
+      <section id="harmonizerSection" class="phase-section" style="display: none;">
+        <h2>Step 3: Choose Harmony Scheme</h2>
+        <div id="harmonizerSelectContainer"></div>
+      </section>
+
+      <section id="outputSection" class="phase-section" style="display: none;">
+        <h2>Step 4: Color Blender & Grading Output</h2>
+        <div id="outputPanelContainer"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>All color processing happens in your browser. Your photo is never uploaded anywhere.</p>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
