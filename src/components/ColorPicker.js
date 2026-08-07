@@ -31,7 +31,7 @@ export class ColorPicker {
 
     // Add click listener to canvas
     canvas.addEventListener('click', (e) => this.handleCanvasClick(e));
-    canvas.style.cursor = 'crosshair';
+    canvas.style.cursor = 'zoom-in';
 
     // Display instruction
     const infoEl = document.createElement('div');

@@ -1,6 +1,6 @@
 /**
  * constants.ts - All tunable heuristic magic numbers in one place
- * Makes it easy to recalibrate against real NX Studio output later.
+ * Makes it easy to recalibrate against real output later.
  */
 
 /**

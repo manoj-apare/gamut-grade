@@ -80,7 +80,7 @@ export class ImageUpload {
     this.canvas.style.maxWidth = '100%';
     this.canvas.style.height = 'auto';
     this.canvas.style.display = 'block';
-    this.canvas.style.border = '1px solid #ddd';
+    this.canvas.style.border = '1px solid #222831';
     this.canvas.style.borderRadius = '4px';
 
     this.ctx = this.canvas.getContext('2d');

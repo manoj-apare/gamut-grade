@@ -1,6 +1,6 @@
-# Color Harmony
+# Gamut Grade
 
-A client-side web app that helps photographers turn a photo's own colors into a Nikon NX Studio "Flexible Color" recipe.
+A client-side web app that helps photographers turn a photo's own colors into a Color recipe.
 
 ## Features
 
@@ -57,12 +57,6 @@ A client-side web app that helps photographers turn a photo's own colors into a 
 The app computes:
 - **Color Blender**: Per-channel sliders (Hue, Chroma, Brightness) for all 8 channels
 - **Color Grading**: Per-tonal-band sliders (Shadows, Midtone, Highlights) with 5 parameters each
-
-### 4. Copy to NX Studio
-Copy the numeric values and manually enter them into Nikon NX Studio:
-- Go to **Develop → Color Control → Flexible Color**
-- Enter slider values for each channel and band
-- Fine-tune by eye as needed
 
 ## Architecture
 
@@ -129,14 +123,14 @@ The app uses tunable heuristics (kept in `src/lib/constants.js`) for:
 - **Brightness nudges**: Conservative adjustments to push colors toward tonal balance
 - **Blending**: Proportional to source saturation (more saturated → stronger presence)
 
-These are **not** exact Nikon-verified values; they're a best-effort model. Treat output as a "suggested starting point" — always fine-tune by eye in NX Studio.
+These are **not** exact verified values; they're a best-effort model. Treat output as a "suggested starting point" — always fine-tune by eye.
 
 ## Known Limitations
 
 - JPEGs only (not PNG, WebP, etc.)
 - No support for 16-bit or HDR
 - Color picking averages a fixed 5×5 neighborhood (could be tuned)
-- Harmony heuristics are approximate; calibration against real NX Studio output is an open task
+- Harmony heuristics are approximate; calibration against real output is an open task
 
 ## Future Enhancements
 
@@ -144,8 +138,6 @@ These are **not** exact Nikon-verified values; they're a best-effort model. Trea
 - [ ] Support for more file formats (PNG, WebP)
 - [ ] Undo/redo for color picks
 - [ ] Dark mode UI toggle
-- [ ] Export to NX Studio (if .ncp/.nxst API ever becomes available)
-- [ ] Recalibration tool against known NX Studio outputs
 
 ## License
 
@@ -154,4 +146,4 @@ MIT
 ## References
 
 - [AGENTS.md](AGENTS.md) — Detailed architecture & algorithm specs
-- [Nikon NX Studio](https://www.nikon.com/en_US/products/software/capture/nxstudio.html)
+- [Color theory & harmony](https://retouchme.com/blog/color-theory-in-photography)

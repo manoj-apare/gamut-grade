@@ -21,7 +21,7 @@ export class OutputPanel {
     const blenderSection = document.createElement('div');
     blenderSection.innerHTML = `
       <h3>Color Blender</h3>
-      <p style="color: #666; font-size: 0.9rem;">Apply these values to each Color Blender channel:</p>
+      <p style="color: #393E46; font-size: 0.9rem;">Apply these values to each Color Blender channel:</p>
     `;
 
     const blenderTable = this.createTable(
@@ -41,7 +41,7 @@ export class OutputPanel {
     gradingSection.style.marginTop = '2rem';
     gradingSection.innerHTML = `
       <h3>Color Grading</h3>
-      <p style="color: #666; font-size: 0.9rem;">Apply these values to each tonal band</p>
+      <p style="color: #393E46; font-size: 0.9rem;">Apply these values to each tonal band</p>
     `;
 
     const gradingTable = this.createTable(
@@ -57,40 +57,6 @@ export class OutputPanel {
     );
     gradingSection.appendChild(gradingTable);
     this.container.appendChild(gradingSection);
-
-    // Copy buttons
-    // const copySection = document.createElement('div');
-    // copySection.style.marginTop = '2rem';
-    // copySection.style.display = 'flex';
-    // copySection.style.gap = '1rem';
-    // copySection.style.flexWrap = 'wrap';
-
-    // const copyTextBtn = document.createElement('button');
-    // copyTextBtn.className = 'copy-button';
-    // copyTextBtn.textContent = 'Copy as Text (Tab-Separated)';
-    // copyTextBtn.addEventListener('click', () => this.copyAsText());
-
-    // const copyJsonBtn = document.createElement('button');
-    // copyJsonBtn.className = 'copy-button';
-    // copyJsonBtn.textContent = 'Copy as JSON';
-    // copyJsonBtn.addEventListener('click', () => this.copyAsJson());
-
-    // copySection.appendChild(copyTextBtn);
-    // copySection.appendChild(copyJsonBtn);
-    // this.container.appendChild(copySection);
-
-    // // Info
-    // const infoEl = document.createElement('div');
-    // infoEl.className = 'info';
-    // infoEl.style.marginTop = '1.5rem';
-    // infoEl.innerHTML = `
-    //   <strong>Next steps:</strong><br/>
-    //   1. Open Nikon NX Studio and load your photo.<br/>
-    //   2. Go to <strong>Develop → Color Control → Flexible Color</strong>.<br/>
-    //   3. Copy values from each channel/band above and enter them into NX Studio.<br/>
-    //   4. Fine-tune by eye if needed.
-    // `;
-    // this.container.appendChild(infoEl);
   }
 
   createTable(headers, rows) {
@@ -129,30 +95,4 @@ export class OutputPanel {
 
     return table;
   }
-
-  // copyAsText() {
-  //   if (!this.currentOutput) return;
-
-  //   const text = outputToText(this.currentOutput);
-  //   this.copyToClipboard(text);
-  // }
-
-  // copyAsJson() {
-  //   if (!this.currentOutput) return;
-
-  //   const json = outputToJson(this.currentOutput);
-  //   this.copyToClipboard(json);
-  // }
-
-  // copyToClipboard(text) {
-  //   navigator.clipboard
-  //     .writeText(text)
-  //     .then(() => {
-  //       alert('Copied to clipboard!');
-  //     })
-  //     .catch((err) => {
-  //       console.error('Failed to copy:', err);
-  //       alert('Failed to copy. Please try manually selecting the table.');
-  //     });
-  // }
 }

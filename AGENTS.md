@@ -1,16 +1,10 @@
-# AGENTS.md — Color Harmony → NX Studio Flexible Color Assistant
+# AGENTS.md — Gamut Grade Color Assistant
 
 ## 1. Project Overview
 
-A single-purpose web app that helps photographers turn a photo's own colors into
-a Nikon NX Studio "Flexible Color" recipe. The user uploads a JPEG, samples at
-least 3 colors from it, picks a harmony scheme, and the app outputs concrete
-slider values for **Color Blender** and **Color Grading** that a human can type
-directly into NX Studio.
-
-The app does not talk to NX Studio, does not read/write `.ncp`/`.nxst` files,
-and does not call any external API for color math — it is a self-contained
-calculator with a canvas-based color picker.
+A single-purpose web app where user uploads a JPEG, samples at least 3 colors
+from it, picks a harmony scheme, and the app outputs concrete slider values for
+**Color Blender** and **Color Grading** that a human can directly use.
 
 ## 2. Architecture
 
@@ -25,11 +19,10 @@ Flag to the user if any of these are wrong before deep implementation:
   are an easy source of bugs.
 - **Max colors**: minimum 3, cap at 5 (more than that makes the shadow/mid/
   highlight bucketing in §6 ambiguous).
-- **Nikon channel hue centers**: NX Studio's exact internal LUT for the 8
-  Color Blender channels isn't public. §5 below defines approximate centers
-  based on standard 8-way HSL color wheels (Lightroom-style). Treat these as
-  a **tunable heuristic**, not ground truth — keep them in one constants file
-  so they're easy to recalibrate against real NX Studio output later.
+- **Channel hue centers**: LUT for the 8 Color Blender channels isn't public.
+  §5 below defines approximate centers based on standard 8-way HSL color wheels.
+  Treat these as a **tunable heuristic**, not ground truth — keep them in one
+  constants file so they're easy to recalibrate against real output later.
 
 ## 3. User Flow (functional spec)
 
@@ -46,8 +39,7 @@ Flag to the user if any of these are wrong before deep implementation:
    - `Complementary Scheme`
    - `Analogous Scheme`
 4. **Generate output**: compute and display the Color Blender + Color Grading
-   block (see §7 for exact schema). Include a "Copy" button since the user
-   will be manually re-entering these into NX Studio.
+   block (see §7 for exact schema).
 
 ## 4. Core Data Model
 
@@ -180,9 +172,9 @@ Color Grading:
     Balance: <value between -100 to 100>
 ```
 
-All numeric outputs must be integers (NX Studio sliders are integer-stepped).
-Clamp every value to its documented range before display — never emit
-out-of-range numbers even if intermediate math overshoots.
+All numeric outputs must be integers. Clamp every value to its documented range
+before display never emit out-of-range numbers even if intermediate
+math overshoots.
 
 ## 8. Non-Functional Requirements
 
@@ -191,7 +183,7 @@ out-of-range numbers even if intermediate math overshoots.
 - **No hidden magic numbers**: every heuristic constant (channel centers,
   blending multiplier, brightness nudge ranges) lives in one
   `src/lib/constants.ts` file, not scattered inline, so it can be recalibrated
-  against real NX Studio results later without hunting through the codebase.
+  against real results later without hunting through the codebase.
 - **Determinism**: same 3+ colors + same harmonizer choice must always
   produce the same output — no randomness anywhere in the pipeline.
 - Works on both desktop and mobile browsers (touch-friendly color picker).
@@ -344,10 +336,10 @@ jobs:
 - Do not send the user's photo to any server or third-party service.
 - Do not hardcode heuristic constants inline in component files — keep them
   in `constants.ts`.
-- Do not present the §5/§6 heuristics as exact Nikon-verified values in any
-  UI copy — they're a best-effort model; word it as "suggested starting
-  point" so users know to fine-tune by eye in NX Studio.
+- Do not present the §5/§6 heuristics as exact verified values in any
+  output — they're a best-effort model; word it as "suggested starting
+  point" so users know to fine-tune by eye.
 - Do not let the harmonizer selector, output field names, or numeric ranges
-  drift from §7 — that schema is the contract with NX Studio's own UI labels.
+  drift from §7.
 - Do not let `vite.config.ts`'s `base` path drift from the actual GitHub repo
   name — this is the most common cause of a broken GitHub Pages deploy.

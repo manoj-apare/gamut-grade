@@ -58,7 +58,7 @@ export class HarmonizerSelect {
       label.style.padding = '0';
       label.innerHTML = `
         <strong>${scheme.label}</strong><br/>
-        <small style="color: #666;">${scheme.description}</small>
+        <small style="color: #393E46;">${scheme.description}</small>
       `;
 
       option.appendChild(radio);
