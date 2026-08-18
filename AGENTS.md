@@ -29,8 +29,12 @@ happens in the browser via Canvas API.
    (analysis only — full-res image is kept separately for the live preview
    render).
 3. **Bucket**: compute per-pixel luminance, split into shadow/mid/highlight
-   zones. Bucket thresholds are config values, not hardcoded magic numbers
-   (see Open Decisions — this may become percentile-based later).
+   zones using **percentile-based thresholds**: the shadow/mid boundary sits
+   at the 33rd percentile and the mid/highlight boundary at the 66th
+   percentile of the image's own luminance histogram (the same histogram
+   already computed for dominant-color extraction — no extra pixel pass).
+   This adapts correctly to low-key and high-key exposures, unlike fixed
+   cutoffs. Percentile values are config, not hardcoded magic numbers.
 4. **Dominant color per zone**: histogram-mode or k-means (k=1) per bucket.
    Weight by chroma; near-gray/low-saturation pixels contribute a weak hue
    signal and should be down-weighted in any hue-based logic downstream.
@@ -47,7 +51,12 @@ happens in the browser via Canvas API.
      is explicitly enabled (keep separate from pure color-harmony logic)
    - `Blending` (0–100) — global, maps to the app's intensity control
    - `Balance` (-100 to 100) — global, derived from where the shadow/mid/
-     highlight bucket thresholds sit relative to midpoint
+     highlight bucket thresholds sit relative to midpoint. Formula: given
+     the percentile-derived thresholds `shadowT` (33rd pct) and `highlightT`
+     (66th pct), `midpoint = (shadowT + highlightT) / 2`, then
+     `Balance = clamp(((midpoint - 127.5) / 127.5) * 100, -100, 100)`. A
+     midpoint below 127.5 (thresholds skewed toward shadows) yields negative
+     Balance; above yields positive.
 7. **Live preview**: apply the same values to the full-res image on canvas
    (per-zone tint blended by luminance mask) so the user sees the result
    before typing numbers into NX Studio.
@@ -69,19 +78,45 @@ libraries to "improve" this without discussing first.
 
 - **Single scrolling page, linear top-to-bottom flow.** No routes, no modals,
   no tabs. Order: upload → image + zone swatches → preset selector →
-  blending/balance sliders → live preview → output table.
+  blending/balance sliders → skin protection toggle → live preview → output
+  table.
 - **Native HTML elements over custom widgets**: `<input type="file">` for
   upload, `<select>` for preset choice, `<input type="range">` for
-  Blending/Balance, `<table>` for the output values. Don't build custom
-  dropdown/slider/tab components — native elements are accessible and need
+  Blending/Balance, `<input type="checkbox">` for the skin protection
+  toggle, `<table>` for the output values. Don't build custom dropdown/
+  slider/tab components — native elements are accessible and need
   near-zero CSS.
 - **No CSS framework, no component framework, no state-management library.**
   One stylesheet, one plain JS state object (`{zoneColors, preset, blending,
-  balance}`), two render functions (preview, table). This is intentional —
-  keep it this way.
+  balance, skinProtection}`), two render functions (preview, table). This is
+  intentional — keep it this way.
 - **Recompute on change, debounced (~100ms), no "Generate" button.** Output
   table stays visible at all times once an image is loaded.
 - **No onboarding/tutorial UI** — the linear layout is the instructions.
+
+### Skin tone protection
+
+Portraits risk turning skin orange/green under aggressive split-toning.
+Protection is **preview-only**: it never touches the exported NX Studio
+`Hue`/`Chroma`/`Brightness` numbers — those stay exactly what the harmony
+math + user's Blending/Balance produce. It only dampens how strongly the
+tint renders in the live-preview canvas, so the user isn't misled by a
+preview that looks worse than what they'll actually see after manually
+tuning in NX Studio.
+
+- **Detection**: pixels/regions whose hue falls in the skin-tone band
+  (~10°–40°) with moderate-to-high saturation and mid luminance. Reuse the
+  chroma-weighting already required for dominant-color extraction (Core
+  pipeline step 4) rather than a separate pass.
+- **Effect when enabled**: reduce live-preview tint strength specifically
+  over skin-hue pixels/regions. Global Blending/Balance and the exported
+  numbers are unaffected.
+- **User control**: a native `<input type="checkbox">` toggle (see UI/UX
+  conventions above), placed with the blending/balance sliders in the
+  linear flow. State lives in the same plain state object as
+  `skinProtection: boolean`.
+- **Code**: dampening logic in `ui/canvas-preview.js` (it's a rendering
+  concern), toggle control in `ui/controls.js`.
 
 ### Theme — monochrome, dark + light variants
 
@@ -129,12 +164,13 @@ with an explicit toggle, and the override persists across visits.
 
 - **Mechanism**: a native `<button>` toggle (per the "native elements over
   custom widgets" rule below) flips `data-theme` on `<html>` between
-  `"light"` and `"dark"` and saves the choice to `localStorage`. On load, if
-  a saved choice exists, apply it as the `data-theme` attribute immediately
-  (before first paint, to avoid a flash); if none exists, leave the
-  attribute unset so the `prefers-color-scheme` media query governs — this
-  is what makes "system" the default. No third "system" toggle state is
-  needed: system is simply "no override chosen yet."
+  `"light"` and `"dark"` and saves the choice to `localStorage` under the
+  key `gamut-grade-theme`. On load, if a saved choice exists, apply it as
+  the `data-theme` attribute immediately (before first paint, to avoid a
+  flash); if none exists, leave the attribute unset so the
+  `prefers-color-scheme` media query governs — this is what makes "system"
+  the default. No third "system" toggle state is needed: system is simply
+  "no override chosen yet."
 - System font stack only (`system-ui, sans-serif`), no webfont loading.
 - Check text contrast against `--bg` meets at least 4.5:1 (WCAG AA) in
   **both** the dark and light palettes.
@@ -172,9 +208,9 @@ than a different treatment.
   /workers
     analyze.worker.js     # runs histogram/dominant-color off main thread
   /ui
-    canvas-preview.js     # live preview rendering
-    controls.js           # preset selector, blending/balance sliders, table,
-                           # theme toggle button
+    canvas-preview.js     # live preview rendering, skin-protection dampening
+    controls.js           # preset selector, blending/balance sliders, skin
+                           # protection toggle, table, theme toggle button
   main.js                 # ...also applies saved theme (data-theme) on load
 index.html
 vite.config.js
@@ -189,34 +225,34 @@ vite.config.js
 - Any user-facing numeric field (Hue/Chroma/Brightness/Blending/Balance)
   must match NX Studio's actual ranges exactly — see field table above.
   Don't invent new ranges.
+- When `package.json` is created, its `"name"` must be `gamut-grade`,
+  matching the repo name — the prior, now-deleted implementation on this
+  repo used `"name": "color-harmony"`, a mismatch worth avoiding this time.
 
 ## Open decisions / gaps — resolve before relying on these paths
 
-- **Bucket thresholds**: fixed luminance cutoffs (e.g. 85/170) vs.
-  percentile-based split. Percentile handles low-key/high-key photos better
-  but isn't implemented yet — flagged, not decided.
-- **Skin tone protection**: not yet designed. Needed before this is usable
-  on portraits without turning skin orange/green.
-- **Balance derivation**: exact formula mapping bucket threshold position →
-  NX Studio Balance value (-100 to 100) is not yet defined, just noted as
-  a TODO in `nxstudio-export.js`.
-- **GitHub Pages deployment type undecided** (project page vs. user/org root
-  page) — this affects `vite.config.js`'s `base` path. Do not hardcode a
-  `base` value; read it from an environment variable or leave as `'./'`
-  (relative) until this is settled, so either deployment target works
-  without a code change.
+- **Skin tone protection**: design is settled (preview-only tint dampening
+  in the skin-hue band, gated by a user toggle — see UI/UX section above)
+  but not yet implemented.
 - **XMP/Lightroom export**: explicitly out of scope for now — NX Studio
   number table + live preview only. Don't add Lightroom-specific export
   code unless requested.
-- **Theme `localStorage` key name**: not prescribed — left to whoever wires
-  up the toggle in `main.js`/`ui/controls.js`. See UI/UX Theme section above
-  for the required behavior (system default, user override, persisted).
+
+Bucket thresholds, the Balance formula, the theme `localStorage` key, and
+the GitHub Pages deployment target are all resolved above (Core pipeline
+steps 3 & 6, Theme section, Deployment section) — not implemented yet, but
+no longer open questions.
 
 ## Deployment (GitHub Pages)
 
+- This is a GitHub Pages **project page**: `git remote` is
+  `github.com/manoj-apare/gamut-grade`, a personal-username repo (not
+  `manoj-apare.github.io`), so it's served at
+  `https://manoj-apare.github.io/gamut-grade/`.
+- `vite.config.js` must set `base: '/gamut-grade/'` for production builds.
+  Fine to read it from an environment variable for local/preview flexibility
+  (e.g. defaulting to `/` in dev), but the production value is fixed, not
+  open.
 - Static build via `vite build`, output in `dist/`.
 - Use a GitHub Actions workflow that builds on push to `main` and deploys
   `dist/` to the `gh-pages` branch or via the native Pages Actions deploy.
-- `vite.config.js` `base` must match whichever deployment type is chosen
-  (see Open Decisions above) — do not assume `/` if this repo is a project
-  page under a username.github.io account.

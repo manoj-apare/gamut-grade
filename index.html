@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gamut Grade</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('gamut-grade-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Gamut Grade</h1>
+    <button id="theme-toggle" type="button" aria-label="Toggle color theme"></button>
+  </header>
+
+  <main>
+    <section class="step" id="upload-step">
+      <h2>Upload a photo</h2>
+      <label for="file-input">JPEG file</label>
+      <input type="file" id="file-input" accept="image/jpeg" />
+    </section>
+
+    <section class="step" id="zones-step" hidden>
+      <h2>Zone colors</h2>
+      <div class="preview-frame">
+        <canvas id="source-canvas"></canvas>
+      </div>
+      <div class="swatches">
+        <div class="swatch-group">
+          <div class="swatch" id="swatch-shadow"></div>
+          <span>Shadow</span>
+        </div>
+        <div class="swatch-group">
+          <div class="swatch" id="swatch-mid"></div>
+          <span>Mid</span>
+        </div>
+        <div class="swatch-group">
+          <div class="swatch" id="swatch-highlight"></div>
+          <span>Highlight</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" id="preset-step" hidden>
+      <h2>Harmony preset</h2>
+      <label for="preset-select">Preset</label>
+      <select id="preset-select">
+        <option value="monochromatic">Monochromatic</option>
+        <option value="analogous">Analogous</option>
+        <option value="complementary">Complementary</option>
+        <option value="split-complementary">Split Complementary</option>
+        <option value="triad">Triad</option>
+      </select>
+      <p id="preset-suggestion" class="text-dim"></p>
+    </section>
+
+    <section class="step" id="controls-step" hidden>
+      <h2>Adjust</h2>
+      <div class="range-row">
+        <label for="blending-range">Blending</label>
+        <input type="range" id="blending-range" min="0" max="100" value="20" />
+        <span id="blending-value">20</span>
+      </div>
+      <div class="range-row">
+        <label for="balance-range">Balance</label>
+        <input type="range" id="balance-range" min="-100" max="100" value="0" />
+        <span id="balance-value">0</span>
+      </div>
+      <label class="checkbox-row" for="skin-protection-toggle">
+        <input type="checkbox" id="skin-protection-toggle" />
+        Protect skin tones in preview
+      </label>
+    </section>
+
+    <section class="step" id="preview-step" hidden>
+      <h2>Live preview</h2>
+      <div class="preview-frame">
+        <canvas id="preview-canvas"></canvas>
+      </div>
+    </section>
+
+    <section class="step" id="output-step" hidden>
+      <h2>NX Studio values</h2>
+      <table id="output-table">
+        <thead>
+          <tr><th>Zone</th><th>Hue</th><th>Chroma</th><th>Brightness</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <table id="global-table">
+        <tbody>
+          <tr><th>Blending</th><td id="output-blending"></td></tr>
+          <tr><th>Balance</th><td id="output-balance"></td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
