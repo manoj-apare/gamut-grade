@@ -16,6 +16,9 @@ function paint(canvas, imageData) {
 }
 
 export function paintCompare(elements, originalImageData, outputImageData) {
-  if (originalImageData) paint(elements.compareOriginalCanvas, originalImageData);
+  if (originalImageData) {
+    paint(elements.compareOriginalCanvas, originalImageData);
+    elements.compareContainer.style.aspectRatio = `${originalImageData.width} / ${originalImageData.height}`;
+  }
   if (outputImageData) paint(elements.compareOutputCanvas, outputImageData);
 }

@@ -69,12 +69,32 @@ body {
 }
 
 main {
-  max-width: 640px;
+  max-width: 80vw;
   margin: 0 auto;
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 2rem;
+}
+
+.layout-row {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) 2fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.layout-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .layout-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .step h2 {
@@ -168,39 +188,27 @@ input[type="range"] {
   width: auto;
 }
 
-.preview-frame {
-  background: var(--surface);
-  padding: 8px;
-  display: inline-block;
-}
-
-.preview-frame canvas {
-  border: 8px solid var(--accent);
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
 .compare-frame {
   position: relative;
-  display: inline-block;
+  width: 100%;
+  box-sizing: border-box;
   background: var(--surface);
   padding: 8px;
-  max-width: 100%;
   --split: 50%;
 }
 
 .compare-frame canvas {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  box-sizing: border-box;
   display: block;
-  max-width: 100%;
-  height: auto;
   border: 8px solid var(--accent);
 }
 
 #compare-output {
-  position: absolute;
-  top: 8px;
-  left: 8px;
   clip-path: inset(0 calc(100% - var(--split)) 0 0);
 }
 

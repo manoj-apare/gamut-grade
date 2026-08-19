@@ -52,47 +52,51 @@
       </div>
     </section>
 
-    <section class="step" id="preset-step" hidden>
-      <h2>Harmony preset</h2>
-      <label for="preset-select">Preset</label>
-      <select id="preset-select">
-        <option value="monochromatic">Monochromatic</option>
-        <option value="analogous">Analogous</option>
-        <option value="complementary">Complementary</option>
-        <option value="split-complementary">Split Complementary</option>
-        <option value="triad">Triad</option>
-      </select>
-      <p id="preset-suggestion" class="text-dim"></p>
-    </section>
+    <div class="layout-row">
+      <div class="layout-col">
+        <section class="step" id="preset-step" hidden>
+          <h2>Harmony preset</h2>
+          <label for="preset-select">Preset</label>
+          <select id="preset-select">
+            <option value="monochromatic">Monochromatic</option>
+            <option value="analogous">Analogous</option>
+            <option value="complementary">Complementary</option>
+            <option value="split-complementary">Split Complementary</option>
+            <option value="triad">Triad</option>
+          </select>
+          <p id="preset-suggestion" class="text-dim"></p>
+        </section>
 
-    <section class="step" id="controls-step" hidden>
-      <h2>Adjustments</h2>
-      <div class="adjustments-row">
-        <div class="range-row">
-          <label for="blending-range">Blending</label>
-          <input type="range" id="blending-range" min="0" max="100" value="20" />
-          <span id="blending-value">20</span>
-        </div>
-        <div class="range-row">
-          <label for="balance-range">Balance</label>
-          <input type="range" id="balance-range" min="-100" max="100" value="0" />
-          <span id="balance-value">0</span>
-        </div>
-        <label class="checkbox-row" for="skin-protection-toggle">
-          <input type="checkbox" id="skin-protection-toggle" />
-          Protect skin tones in preview
-        </label>
+        <section class="step" id="controls-step" hidden>
+          <h2>Adjustments</h2>
+          <div class="adjustments-row">
+            <div class="range-row">
+              <label for="blending-range">Blending</label>
+              <input type="range" id="blending-range" min="0" max="100" value="20" />
+              <span id="blending-value">20</span>
+            </div>
+            <div class="range-row">
+              <label for="balance-range">Balance</label>
+              <input type="range" id="balance-range" min="-100" max="100" value="0" />
+              <span id="balance-value">0</span>
+            </div>
+            <label class="checkbox-row" for="skin-protection-toggle">
+              <input type="checkbox" id="skin-protection-toggle" />
+              Protect skin tones in preview
+            </label>
+          </div>
+        </section>
       </div>
-    </section>
 
-    <section class="step" id="compare-step" hidden>
-      <h2>Compare</h2>
-      <div class="compare-frame" id="compare-frame">
-        <canvas id="compare-original"></canvas>
-        <canvas id="compare-output"></canvas>
-        <input type="range" id="compare-range" min="0" max="100" value="50" aria-label="Compare original vs output" />
-      </div>
-    </section>
+      <section class="step" id="compare-step" hidden>
+        <h2>Compare</h2>
+        <div class="compare-frame" id="compare-frame">
+          <canvas id="compare-original"></canvas>
+          <canvas id="compare-output"></canvas>
+          <input type="range" id="compare-range" min="0" max="100" value="50" aria-label="Compare original vs output" />
+        </div>
+      </section>
+    </div>
 
     <section class="step" id="output-step" hidden>
       <h2>Output</h2>
