@@ -29,11 +29,13 @@
       <input type="file" id="file-input" accept="image/jpeg" />
     </section>
 
-    <section class="step" id="zones-step" hidden>
-      <h2>Zone colors</h2>
-      <div class="preview-frame">
-        <canvas id="source-canvas"></canvas>
-      </div>
+    <section class="step" id="method-step" hidden>
+      <h2>Color selection method</h2>
+      <label for="color-method-select">Method</label>
+      <select id="color-method-select">
+        <option value="histogram">Histogram</option>
+        <option value="kmeans">K-Means</option>
+      </select>
       <div class="swatches">
         <div class="swatch-group">
           <div class="swatch" id="swatch-shadow"></div>
@@ -64,32 +66,46 @@
     </section>
 
     <section class="step" id="controls-step" hidden>
-      <h2>Adjust</h2>
-      <div class="range-row">
-        <label for="blending-range">Blending</label>
-        <input type="range" id="blending-range" min="0" max="100" value="20" />
-        <span id="blending-value">20</span>
+      <h2>Adjustments</h2>
+      <div class="adjustments-row">
+        <div class="range-row">
+          <label for="blending-range">Blending</label>
+          <input type="range" id="blending-range" min="0" max="100" value="20" />
+          <span id="blending-value">20</span>
+        </div>
+        <div class="range-row">
+          <label for="balance-range">Balance</label>
+          <input type="range" id="balance-range" min="-100" max="100" value="0" />
+          <span id="balance-value">0</span>
+        </div>
+        <label class="checkbox-row" for="skin-protection-toggle">
+          <input type="checkbox" id="skin-protection-toggle" />
+          Protect skin tones in preview
+        </label>
       </div>
-      <div class="range-row">
-        <label for="balance-range">Balance</label>
-        <input type="range" id="balance-range" min="-100" max="100" value="0" />
-        <span id="balance-value">0</span>
-      </div>
-      <label class="checkbox-row" for="skin-protection-toggle">
-        <input type="checkbox" id="skin-protection-toggle" />
-        Protect skin tones in preview
-      </label>
     </section>
 
-    <section class="step" id="preview-step" hidden>
-      <h2>Live preview</h2>
-      <div class="preview-frame">
-        <canvas id="preview-canvas"></canvas>
+    <section class="step" id="compare-step" hidden>
+      <h2>Compare</h2>
+      <div class="compare-frame" id="compare-frame">
+        <canvas id="compare-original"></canvas>
+        <canvas id="compare-output"></canvas>
+        <input type="range" id="compare-range" min="0" max="100" value="50" aria-label="Compare original vs output" />
       </div>
     </section>
 
     <section class="step" id="output-step" hidden>
-      <h2>NX Studio values</h2>
+      <h2>Output</h2>
+
+      <h3>Color Blender</h3>
+      <table id="color-blender-table">
+        <thead>
+          <tr><th>Channel</th><th>Hue</th><th>Chroma</th><th>Brightness</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>Color Grading</h3>
       <table id="output-table">
         <thead>
           <tr><th>Zone</th><th>Hue</th><th>Chroma</th><th>Brightness</th></tr>

@@ -1,3 +1,5 @@
+import { COLOR_BLENDER_CHANNELS } from '../lib/color-blender.js';
+
 const THEME_STORAGE_KEY = 'gamut-grade-theme';
 
 export function debounce(fn, wait) {
@@ -28,6 +30,13 @@ export function wireThemeToggle(button) {
     const next = current === 'dark' ? 'light' : 'dark';
     localStorage.setItem(THEME_STORAGE_KEY, next);
     apply(next);
+  });
+}
+
+export function wireColorMethodSelect(elements, state, onChange) {
+  elements.colorMethodSelect.addEventListener('change', () => {
+    state.colorMethod = elements.colorMethodSelect.value;
+    onChange();
   });
 }
 
@@ -81,4 +90,13 @@ export function renderOutputTable(elements, nxExport) {
 
   elements.outputBlending.textContent = nxExport.blending;
   elements.outputBalance.textContent = nxExport.balance;
+}
+
+export function renderColorBlenderTable(elements, colorBlender) {
+  const rows = COLOR_BLENDER_CHANNELS.map(({ key, label }) => {
+    const { hue, chroma, brightness } = colorBlender[key];
+    return `<tr><td>${label}</td><td>${hue}</td><td>${chroma}</td><td>${brightness}</td></tr>`;
+  });
+
+  elements.colorBlenderTableBody.innerHTML = rows.join('');
 }

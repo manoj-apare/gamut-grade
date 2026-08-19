@@ -5,10 +5,13 @@ Guidance for AI coding agents (and humans) working on this repo.
 ## What this app does
 
 Browser-based, client-side-only photo color grading tool. User uploads a JPEG,
-the app extracts dominant colors from shadow/mid/highlight luminance zones via
-histogram analysis, suggests or lets the user pick a color-harmony preset, and
-outputs numeric grading values formatted for manual entry into **Nikon NX
-Studio's Flexible Color tool** (primary target), with a live on-canvas preview.
+the app extracts 3 zone colors (shadow/mid/highlight) via a user-selectable
+method (Histogram or K-Means), suggests or lets the user pick a color-harmony
+preset, and outputs two numeric tables formatted for manual entry into
+**Nikon NX Studio**: an 8-channel **Color Blender** table (Red/Orange/Yellow/
+Green/Cyan/Blue/Purple/Magenta) and the 3-zone **Color Grading** table
+(Flexible Color tool). A draggable before/after **Compare** view shows the
+graded result against the original.
 
 No backend. No user accounts. No image upload to a server — all processing
 happens in the browser via Canvas API.
@@ -28,16 +31,32 @@ happens in the browser via Canvas API.
 2. **Downscale**: resize to ~150–200px on the long edge before analysis
    (analysis only — full-res image is kept separately for the live preview
    render).
-3. **Bucket**: compute per-pixel luminance, split into shadow/mid/highlight
-   zones using **percentile-based thresholds**: the shadow/mid boundary sits
-   at the 33rd percentile and the mid/highlight boundary at the 66th
-   percentile of the image's own luminance histogram (the same histogram
-   already computed for dominant-color extraction — no extra pixel pass).
+3. **Thresholds (always computed, independent of color method)**: compute
+   per-pixel luminance, derive **percentile-based thresholds**: the
+   shadow/mid boundary sits at the 33rd percentile and the mid/highlight
+   boundary at the 66th percentile of the image's own luminance histogram.
    This adapts correctly to low-key and high-key exposures, unlike fixed
    cutoffs. Percentile values are config, not hardcoded magic numbers.
-4. **Dominant color per zone**: histogram-mode or k-means (k=1) per bucket.
-   Weight by chroma; near-gray/low-saturation pixels contribute a weak hue
-   signal and should be down-weighted in any hue-based logic downstream.
+   These thresholds (`shadowT`/`highlightT`) feed **Balance** (step 6) and
+   the live preview/compare's luminance-based zone blending — they do
+   **not** gate which pixels contribute to which zone color (see step 4).
+4. **Zone color extraction — user-selectable method** (`colorMethod`:
+   `'histogram'` | `'kmeans'`, a `<select>` in the "Color selection method"
+   section):
+   - **Histogram** (default): bucket pixels into shadow/mid/highlight using
+     the step-3 thresholds, then histogram-mode dominant color per bucket
+     (`histogram.js`'s `dominantColor`) — bins hues, weights by chroma,
+     returns the weighted-average color of the winning bin. Near-gray/
+     low-saturation pixels contribute a weak hue signal and are
+     down-weighted, same principle used everywhere hue is averaged.
+   - **K-Means**: run k=3 clustering over *all* analysis pixels directly
+     (`kmeans.js`'s `kMeansZoneColors`) — no luminance bucketing involved.
+     Centroid hue updates use the same chroma-weighted circular mean as the
+     histogram path. Resulting 3 centroids are sorted by mean luminance
+     ascending and labeled shadow/mid/highlight by rank.
+   - Both paths return the same `{shadow, mid, highlight}` shape, so
+     everything downstream (harmony matching, preview, exports, Color
+     Blender) is unaware of which method produced it.
 5. **Preset matching**: convert zone colors to HSL, score against 5 harmony
    templates (Monochromatic, Analogous, Complementary, Split Complementary,
    Triad) by circular hue distance. Surface best match; if error exceeds
@@ -57,9 +76,22 @@ happens in the browser via Canvas API.
      `Balance = clamp(((midpoint - 127.5) / 127.5) * 100, -100, 100)`. A
      midpoint below 127.5 (thresholds skewed toward shadows) yields negative
      Balance; above yields positive.
-7. **Live preview**: apply the same values to the full-res image on canvas
-   (per-zone tint blended by luminance mask) so the user sees the result
-   before typing numbers into NX Studio.
+7. **Color Blender output** (`lib/color-blender.js`): a second, independent
+   output table — NX Studio's 8-channel tool (Red/Orange/Yellow/Green/Cyan/
+   Blue/Purple/Magenta), each with the same `Hue`/`Chroma`/`Brightness`
+   fields as Color Grading. Derived via a **hue-proximity formula**, a pure
+   function over the post-preset zone colors (no pixel data): for each of
+   the 8 fixed channel hues (0/30/60/120/180/240/270/300°), find the
+   nearest zone by circular hue distance, compute
+   `weight = max(0, 1 - distance / 60) * (blending / 100)` (falls to zero
+   past 60° hue distance), then nudge that channel's hue toward the zone's
+   hue by `weight` (via `circularHueMean`), and set chroma/brightness to
+   the zone's values scaled by `weight`. Channels far from every zone hue
+   stay unchanged (their own base hue, 0 chroma, 0 brightness).
+8. **Live preview / Compare**: apply the graded zone colors to the full-res
+   image on canvas (per-zone tint blended by luminance mask) and render it
+   alongside the untouched original in a draggable before/after view, so
+   the user sees the result before typing numbers into NX Studio.
 
 ## Harmony presets vs. split toning — don't conflate these
 
@@ -77,22 +109,34 @@ Deliberate constraints, not defaults — don't add a framework or extra
 libraries to "improve" this without discussing first.
 
 - **Single scrolling page, linear top-to-bottom flow.** No routes, no modals,
-  no tabs. Order: upload → image + zone swatches → preset selector →
-  blending/balance sliders → skin protection toggle → live preview → output
-  table.
+  no tabs. Order: upload → color selection method (+ zone swatches) →
+  preset selector → adjustments (blending/balance sliders + skin protection
+  toggle, one condensed block) → compare (before/after slider) → output
+  (Color Blender + Color Grading tables).
 - **Native HTML elements over custom widgets**: `<input type="file">` for
-  upload, `<select>` for preset choice, `<input type="range">` for
-  Blending/Balance, `<input type="checkbox">` for the skin protection
-  toggle, `<table>` for the output values. Don't build custom dropdown/
-  slider/tab components — native elements are accessible and need
-  near-zero CSS.
+  upload, `<select>` for color-method and preset choice, `<input
+  type="range">` for Blending/Balance and the compare-slider divider,
+  `<input type="checkbox">` for the skin protection toggle, `<table>` for
+  the output values. Don't build custom dropdown/slider/tab components —
+  native elements are accessible and need near-zero CSS. The compare
+  before/after divider is a real `<input type="range">` styled as a
+  full-image overlay with a transparent track and a visible line thumb —
+  not a hand-rolled pointer-drag component.
 - **No CSS framework, no component framework, no state-management library.**
-  One stylesheet, one plain JS state object (`{zoneColors, preset, blending,
-  balance, skinProtection}`), two render functions (preview, table). This is
-  intentional — keep it this way.
+  One stylesheet, one plain JS state object (`{zoneColors, thresholds,
+  colorMethod, preset, blending, balance, skinProtection}`), small render
+  functions per output (compare canvases, Color Blender table, Color
+  Grading table). This is intentional — keep it this way.
 - **Recompute on change, debounced (~100ms), no "Generate" button.** Output
-  table stays visible at all times once an image is loaded.
+  tables stay visible at all times once an image is loaded. Changing
+  `colorMethod` re-runs the full worker analysis (color extraction itself
+  changes); changing preset/blending/balance/skinProtection only re-derives
+  from the already-extracted zone colors.
 - **No onboarding/tutorial UI** — the linear layout is the instructions.
+- **Adjustments block stays visually condensed**: preset selector, both
+  sliders, and the skin-protection checkbox live in one `flex-wrap`
+  container (`.adjustments-row`) so the block reads as a single inline row
+  or wraps to at most 2 lines, rather than one full-width row per control.
 
 ### Skin tone protection
 
@@ -108,12 +152,13 @@ tuning in NX Studio.
   (~10°–40°) with moderate-to-high saturation and mid luminance. Reuse the
   chroma-weighting already required for dominant-color extraction (Core
   pipeline step 4) rather than a separate pass.
-- **Effect when enabled**: reduce live-preview tint strength specifically
-  over skin-hue pixels/regions. Global Blending/Balance and the exported
-  numbers are unaffected.
+- **Effect when enabled**: reduce live-preview/compare tint strength
+  specifically over skin-hue pixels/regions. Global Blending/Balance and
+  the exported numbers (both Color Blender and Color Grading) are
+  unaffected.
 - **User control**: a native `<input type="checkbox">` toggle (see UI/UX
-  conventions above), placed with the blending/balance sliders in the
-  linear flow. State lives in the same plain state object as
+  conventions above), inside the same `.adjustments-row` block as the
+  blending/balance sliders. State lives in the same plain state object as
   `skinProtection: boolean`.
 - **Code**: dampening logic in `ui/canvas-preview.js` (it's a rendering
   concern), toggle control in `ui/controls.js`.
@@ -201,16 +246,19 @@ than a different treatment.
 ```
 /src
   /lib
-    histogram.js        # luminance bucketing, dominant color extraction
+    histogram.js        # luminance thresholds, histogram-mode dominant color
+    kmeans.js             # global k=3 clustering, alternative zone-color extraction
     harmony.js           # hue template matching + generation for 5 presets
+    color-blender.js      # hue-proximity formula -> 8-channel Color Blender values
     nxstudio-export.js   # convert internal color state -> NX Studio field values
     color-convert.js     # RGB <-> HSL helpers
   /workers
-    analyze.worker.js     # runs histogram/dominant-color off main thread
+    analyze.worker.js     # runs thresholds + zone-color extraction off main thread
   /ui
     canvas-preview.js     # live preview rendering, skin-protection dampening
-    controls.js           # preset selector, blending/balance sliders, skin
-                           # protection toggle, table, theme toggle button
+    compare-slider.js     # before/after compare canvases + divider wiring
+    controls.js           # color method/preset selects, blending/balance sliders,
+                           # skin protection toggle, output tables, theme toggle
   main.js                 # ...also applies saved theme (data-theme) on load
 index.html
 vite.config.js
@@ -222,9 +270,9 @@ vite.config.js
   `{hue, chroma, brightness}` naming only at the export boundary.
 - All histogram/harmony math should be pure functions, unit-testable without
   DOM or canvas (pass in pixel arrays / hue arrays, not Image objects).
-- Any user-facing numeric field (Hue/Chroma/Brightness/Blending/Balance)
-  must match NX Studio's actual ranges exactly — see field table above.
-  Don't invent new ranges.
+- Any user-facing numeric field (Hue/Chroma/Brightness/Blending/Balance,
+  including all 8 Color Blender channels) must match NX Studio's actual
+  ranges exactly — see field table above. Don't invent new ranges.
 - When `package.json` is created, its `"name"` must be `gamut-grade`,
   matching the repo name — the prior, now-deleted implementation on this
   repo used `"name": "color-harmony"`, a mismatch worth avoiding this time.

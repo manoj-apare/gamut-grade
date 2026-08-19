@@ -74,9 +74,3 @@ export function renderPreview({ sourceImageData, thresholds, zoneColors, blendin
 
   return new ImageData(output, width, height);
 }
-
-export function paintPreview(canvas, imageData) {
-  canvas.width = imageData.width;
-  canvas.height = imageData.height;
-  canvas.getContext('2d').putImageData(imageData, 0, 0);
-}

@@ -1,14 +1,22 @@
 import { applyHarmonyPreset } from './lib/harmony.js';
 import { toNxStudioExport } from './lib/nxstudio-export.js';
-import { renderPreview, paintPreview } from './ui/canvas-preview.js';
-import { wireControls, wireThemeToggle, renderSwatches, renderOutputTable } from './ui/controls.js';
+import { computeColorBlender } from './lib/color-blender.js';
+import { renderPreview } from './ui/canvas-preview.js';
+import { wireCompareSlider, paintCompare } from './ui/compare-slider.js';
+import {
+  wireControls,
+  wireColorMethodSelect,
+  wireThemeToggle,
+  renderSwatches,
+  renderOutputTable,
+  renderColorBlenderTable,
+} from './ui/controls.js';
 
 const ANALYSIS_MAX_DIMENSION = 200;
 
 const elements = {
   fileInput: document.getElementById('file-input'),
-  sourceCanvas: document.getElementById('source-canvas'),
-  previewCanvas: document.getElementById('preview-canvas'),
+  colorMethodSelect: document.getElementById('color-method-select'),
   presetSelect: document.getElementById('preset-select'),
   presetSuggestion: document.getElementById('preset-suggestion'),
   blendingRange: document.getElementById('blending-range'),
@@ -19,20 +27,26 @@ const elements = {
   swatchShadow: document.getElementById('swatch-shadow'),
   swatchMid: document.getElementById('swatch-mid'),
   swatchHighlight: document.getElementById('swatch-highlight'),
+  compareRange: document.getElementById('compare-range'),
+  compareContainer: document.getElementById('compare-frame'),
+  compareOriginalCanvas: document.getElementById('compare-original'),
+  compareOutputCanvas: document.getElementById('compare-output'),
   outputTableBody: document.querySelector('#output-table tbody'),
   outputBlending: document.getElementById('output-blending'),
   outputBalance: document.getElementById('output-balance'),
+  colorBlenderTableBody: document.querySelector('#color-blender-table tbody'),
   themeToggle: document.getElementById('theme-toggle'),
-  zonesStep: document.getElementById('zones-step'),
+  methodStep: document.getElementById('method-step'),
   presetStep: document.getElementById('preset-step'),
   controlsStep: document.getElementById('controls-step'),
-  previewStep: document.getElementById('preview-step'),
+  compareStep: document.getElementById('compare-step'),
   outputStep: document.getElementById('output-step'),
 };
 
 const state = {
   zoneColors: null,
   thresholds: null,
+  colorMethod: 'histogram',
   preset: 'monochromatic',
   blending: 20,
   balance: 0,
@@ -40,10 +54,13 @@ const state = {
 };
 
 let fullResImageData = null;
+let analysisImageData = null;
 const worker = new Worker(new URL('./workers/analyze.worker.js', import.meta.url), { type: 'module' });
 
 wireThemeToggle(elements.themeToggle);
 wireControls(elements, state, recompute);
+wireColorMethodSelect(elements, state, runAnalysis);
+wireCompareSlider(elements);
 elements.fileInput.addEventListener('change', handleFileSelected);
 
 function handleFileSelected(event) {
@@ -52,9 +69,10 @@ function handleFileSelected(event) {
 
   const img = new Image();
   img.onload = () => {
-    elements.sourceCanvas.width = img.naturalWidth;
-    elements.sourceCanvas.height = img.naturalHeight;
-    const sourceCtx = elements.sourceCanvas.getContext('2d');
+    const sourceCanvas = document.createElement('canvas');
+    sourceCanvas.width = img.naturalWidth;
+    sourceCanvas.height = img.naturalHeight;
+    const sourceCtx = sourceCanvas.getContext('2d');
     sourceCtx.drawImage(img, 0, 0);
     fullResImageData = sourceCtx.getImageData(0, 0, img.naturalWidth, img.naturalHeight);
 
@@ -67,13 +85,19 @@ function handleFileSelected(event) {
     analysisCanvas.height = analysisHeight;
     const analysisCtx = analysisCanvas.getContext('2d');
     analysisCtx.drawImage(img, 0, 0, analysisWidth, analysisHeight);
-    const analysisImageData = analysisCtx.getImageData(0, 0, analysisWidth, analysisHeight);
+    analysisImageData = analysisCtx.getImageData(0, 0, analysisWidth, analysisHeight);
 
-    worker.postMessage({ pixels: analysisImageData.data });
+    paintCompare(elements, fullResImageData, null);
+    runAnalysis();
 
     URL.revokeObjectURL(img.src);
   };
   img.src = URL.createObjectURL(file);
+}
+
+function runAnalysis() {
+  if (!analysisImageData) return;
+  worker.postMessage({ pixels: analysisImageData.data, colorMethod: state.colorMethod });
 }
 
 worker.onmessage = (event) => {
@@ -97,7 +121,7 @@ worker.onmessage = (event) => {
 };
 
 function showSteps() {
-  for (const step of [elements.zonesStep, elements.presetStep, elements.controlsStep, elements.previewStep, elements.outputStep]) {
+  for (const step of [elements.methodStep, elements.presetStep, elements.controlsStep, elements.compareStep, elements.outputStep]) {
     step.hidden = false;
   }
 }
@@ -123,7 +147,7 @@ function recompute() {
     blending: state.blending,
     skinProtection: state.skinProtection,
   });
-  paintPreview(elements.previewCanvas, previewImageData);
+  paintCompare(elements, null, previewImageData);
 
   const nxExport = toNxStudioExport({
     zoneColors: gradedZoneColors,
@@ -131,4 +155,7 @@ function recompute() {
     balance: state.balance,
   });
   renderOutputTable(elements, nxExport);
+
+  const colorBlender = computeColorBlender(gradedZoneColors, state.blending);
+  renderColorBlenderTable(elements, colorBlender);
 }
