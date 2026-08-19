@@ -10,6 +10,7 @@ import {
   renderSwatches,
   renderOutputTable,
   renderColorBlenderTable,
+  setPresetSelection,
 } from './ui/controls.js';
 
 const ANALYSIS_MAX_DIMENSION = 200;
@@ -17,7 +18,7 @@ const ANALYSIS_MAX_DIMENSION = 200;
 const elements = {
   fileInput: document.getElementById('file-input'),
   colorMethodSelect: document.getElementById('color-method-select'),
-  presetSelect: document.getElementById('preset-select'),
+  presetOptions: document.getElementById('preset-options'),
   presetSuggestion: document.getElementById('preset-suggestion'),
   blendingRange: document.getElementById('blending-range'),
   blendingValue: document.getElementById('blending-value'),
@@ -110,7 +111,7 @@ worker.onmessage = (event) => {
 
   elements.balanceRange.value = state.balance;
   elements.balanceValue.textContent = state.balance;
-  elements.presetSelect.value = state.preset;
+  setPresetSelection(elements, state.preset);
   elements.presetSuggestion.textContent = suggestedPreset
     ? `Suggested match: ${suggestedPreset}`
     : 'No strong harmony match — pick a preset manually.';

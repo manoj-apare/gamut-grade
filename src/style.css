@@ -143,6 +143,44 @@ input[type="range"] {
   accent-color: var(--accent);
 }
 
+.preset-options {
+  border: 0;
+  padding: 0;
+  margin: 0 0 0.5rem;
+}
+
+.preset-options legend {
+  width: 100%;
+  margin-bottom: 0.4rem;
+}
+
+.preset-option {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.35rem 0.6rem 0.35rem 0.4rem;
+  margin: 0.5rem 0;
+  cursor: pointer;
+}
+
+.preset-option:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.preset-option input[type="radio"] {
+  width: auto;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.preset-option img {
+  display: block;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
 .adjustments-row {
   display: flex;
   flex-wrap: wrap;
@@ -188,6 +226,11 @@ input[type="range"] {
   width: auto;
 }
 
+#compare-labels {
+  display: flex;
+  justify-content: space-between;
+}
+
 .compare-frame {
   position: relative;
   width: 100%;
@@ -230,7 +273,7 @@ input[type="range"] {
 
 #compare-range::-webkit-slider-thumb {
   appearance: none;
-  width: 4px;
+  width: 2px;
   height: 100%;
   background: var(--accent);
   box-shadow: 0 0 0 1px var(--bg);
@@ -244,7 +287,7 @@ input[type="range"] {
 }
 
 #compare-range::-moz-range-thumb {
-  width: 4px;
+  width: 2px;
   height: 100%;
   background: var(--accent);
   border: none;

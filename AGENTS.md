@@ -108,20 +108,37 @@ modes; implement them as different hue-generation math feeding the same
 Deliberate constraints, not defaults — don't add a framework or extra
 libraries to "improve" this without discussing first.
 
-- **Single scrolling page, linear top-to-bottom flow.** No routes, no modals,
-  no tabs. Order: upload → color selection method (+ zone swatches) →
-  preset selector → adjustments (blending/balance sliders + skin protection
-  toggle, one condensed block) → compare (before/after slider) → output
-  (Color Blender + Color Grading tables).
+- **Single scrolling page, top-to-bottom flow, with a two-column band for
+  the preset/adjustments/compare steps.** No routes, no modals, no tabs.
+  Order: upload → color selection method (+ zone swatches) → [left column:
+  preset selector, then adjustments (blending/balance sliders + skin
+  protection toggle, one condensed block) | right column: compare
+  (before/after slider)] → output (Color Blender + Color Grading tables).
+  The two-column band is a CSS grid (`.layout-row` / `.layout-col` in
+  `style.css`) that collapses to a single column under 700px. `main` is
+  capped at `80vw` (not a fixed px width) so the layout scales with the
+  viewport.
 - **Native HTML elements over custom widgets**: `<input type="file">` for
-  upload, `<select>` for color-method and preset choice, `<input
-  type="range">` for Blending/Balance and the compare-slider divider,
-  `<input type="checkbox">` for the skin protection toggle, `<table>` for
-  the output values. Don't build custom dropdown/slider/tab components —
+  upload, `<select>` for color-method choice, a `<fieldset>`/radio group
+  for preset choice (each `<label>` wraps a real `<input type="radio">`
+  plus a thumbnail `<img>` from `src/images/{preset}.png` and the preset
+  name — selection state comes from the native `:checked` pseudo-class via
+  `:has()`, not JS-driven classes), `<input type="range">` for
+  Blending/Balance and the compare-slider divider, `<input
+  type="checkbox">` for the skin protection toggle, `<table>` for the
+  output values. Don't build custom dropdown/slider/tab/radio components —
   native elements are accessible and need near-zero CSS. The compare
   before/after divider is a real `<input type="range">` styled as a
   full-image overlay with a transparent track and a visible line thumb —
   not a hand-rolled pointer-drag component.
+- **Compare canvases stay pixel-identical in size.** `#compare-original`
+  and `#compare-output` are both `position: absolute`, sized to
+  `calc(100% - 16px)` of `.compare-frame`, whose `aspect-ratio` is set from
+  the uploaded image's real dimensions in `compare-slider.js`'s
+  `paintCompare()` when the original is painted. This avoids each canvas
+  computing its own display size from its own intrinsic width/height
+  (which drifted in an earlier version and produced mismatched heights
+  between the two panes).
 - **No CSS framework, no component framework, no state-management library.**
   One stylesheet, one plain JS state object (`{zoneColors, thresholds,
   colorMethod, preset, blending, balance, skinProtection}`), small render
@@ -133,10 +150,12 @@ libraries to "improve" this without discussing first.
   changes); changing preset/blending/balance/skinProtection only re-derives
   from the already-extracted zone colors.
 - **No onboarding/tutorial UI** — the linear layout is the instructions.
-- **Adjustments block stays visually condensed**: preset selector, both
-  sliders, and the skin-protection checkbox live in one `flex-wrap`
-  container (`.adjustments-row`) so the block reads as a single inline row
-  or wraps to at most 2 lines, rather than one full-width row per control.
+- **Adjustments block stays visually condensed**: both sliders and the
+  skin-protection checkbox live in one `flex-wrap` container
+  (`.adjustments-row`) so the block reads as a single inline row or wraps
+  to at most 2 lines, rather than one full-width row per control. The
+  preset radio group sits in its own `.preset-options` fieldset directly
+  above it (same left column), not inside `.adjustments-row`.
 
 ### Skin tone protection
 
@@ -257,8 +276,14 @@ than a different treatment.
   /ui
     canvas-preview.js     # live preview rendering, skin-protection dampening
     compare-slider.js     # before/after compare canvases + divider wiring
-    controls.js           # color method/preset selects, blending/balance sliders,
-                           # skin protection toggle, output tables, theme toggle
+    controls.js           # color-method select, preset radio group, blending/
+                           # balance sliders, skin protection toggle, output
+                           # tables, theme toggle
+  /images
+    icon.png               # favicon + header mark
+    {preset}.png            # one thumbnail per harmony preset, used in the
+                             # preset radio group (monochromatic, analogous,
+                             # complementary, split-complementary, triad)
   main.js                 # ...also applies saved theme (data-theme) on load
 index.html
 vite.config.js

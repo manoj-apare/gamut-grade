@@ -15,10 +15,11 @@
     })();
   </script>
   <link rel="stylesheet" href="/src/style.css" />
+  <link rel="icon" type="image/png" href="/src/images/icon.png" />
 </head>
 <body>
   <header class="app-header">
-    <h1>Gamut Grade</h1>
+    <h1><img src="/src/images/icon.png" alt="Gamut Grade" width="18px" height="18px"/> Gamut Grade</h1>
     <button id="theme-toggle" type="button" aria-label="Toggle color theme"></button>
   </header>
 
@@ -56,14 +57,34 @@
       <div class="layout-col">
         <section class="step" id="preset-step" hidden>
           <h2>Harmony preset</h2>
-          <label for="preset-select">Preset</label>
-          <select id="preset-select">
-            <option value="monochromatic">Monochromatic</option>
-            <option value="analogous">Analogous</option>
-            <option value="complementary">Complementary</option>
-            <option value="split-complementary">Split Complementary</option>
-            <option value="triad">Triad</option>
-          </select>
+          <fieldset class="preset-options" id="preset-options">
+            <legend>Preset</legend>
+            <label class="preset-option">
+              <input type="radio" name="preset" value="monochromatic" checked />
+              <img src="/src/images/monochromatic.png" alt="" width="34" height="34" />
+              <span>Monochromatic</span>
+            </label>
+            <label class="preset-option">
+              <input type="radio" name="preset" value="analogous" />
+              <img src="/src/images/analogous.png" alt="" width="34" height="34" />
+              <span>Analogous</span>
+            </label>
+            <label class="preset-option">
+              <input type="radio" name="preset" value="complementary" />
+              <img src="/src/images/complementary.png" alt="" width="34" height="34" />
+              <span>Complementary</span>
+            </label>
+            <label class="preset-option">
+              <input type="radio" name="preset" value="split-complementary" />
+              <img src="/src/images/split-complementary.png" alt="" width="34" height="34" />
+              <span>Split Complementary</span>
+            </label>
+            <label class="preset-option">
+              <input type="radio" name="preset" value="triad" />
+              <img src="/src/images/triad.png" alt="" width="34" height="34" />
+              <span>Triad</span>
+            </label>
+          </fieldset>
           <p id="preset-suggestion" class="text-dim"></p>
         </section>
 
@@ -90,6 +111,10 @@
 
       <section class="step" id="compare-step" hidden>
         <h2>Compare</h2>
+        <div id="compare-labels">
+          <div>Preview</div>
+          <div>Original</div>
+        </div>
         <div class="compare-frame" id="compare-frame">
           <canvas id="compare-original"></canvas>
           <canvas id="compare-output"></canvas>

@@ -43,8 +43,9 @@ export function wireColorMethodSelect(elements, state, onChange) {
 export function wireControls(elements, state, onChange) {
   const recompute = debounce(onChange, 100);
 
-  elements.presetSelect.addEventListener('change', () => {
-    state.preset = elements.presetSelect.value;
+  elements.presetOptions.addEventListener('change', (event) => {
+    if (event.target.name !== 'preset') return;
+    state.preset = event.target.value;
     recompute();
   });
 
@@ -64,6 +65,12 @@ export function wireControls(elements, state, onChange) {
     state.skinProtection = elements.skinProtectionToggle.checked;
     recompute();
   });
+}
+
+export function setPresetSelection(elements, preset) {
+  for (const radio of elements.presetOptions.querySelectorAll('input[name="preset"]')) {
+    radio.checked = radio.value === preset;
+  }
 }
 
 function capitalize(word) {
