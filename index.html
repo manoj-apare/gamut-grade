@@ -26,17 +26,20 @@
   <main>
     <section class="step" id="upload-step">
       <h2>Upload a photo</h2>
+      <p class="help-text">Pick a JPEG to sample its shadow, midtone, and highlight colors.</p>
       <label for="file-input">JPEG file</label>
-      <input type="file" id="file-input" accept="image/jpeg" />
+      <input type="file" id="file-input" accept="image/jpeg" title="Only JPEG images are supported." />
     </section>
 
     <section class="step" id="method-step" hidden>
       <h2>Color selection method</h2>
+      <p class="help-text">Choose how the dominant color for each tonal zone is extracted from the photo.</p>
       <label for="color-method-select">Method</label>
-      <select id="color-method-select">
+      <select id="color-method-select" title="Histogram bins pixels by brightness; K-Means clusters similar colors together.">
         <option value="histogram">Histogram</option>
         <option value="kmeans">K-Means</option>
       </select>
+      <p class="help-text">The swatches below show the shadow, midtone, and highlight colors found in the photo.</p>
       <div class="swatches">
         <div class="swatch-group">
           <div class="swatch" id="swatch-shadow"></div>
@@ -57,6 +60,7 @@
       <div class="layout-col">
         <section class="step" id="preset-step" hidden>
           <h2>Harmony preset</h2>
+          <p class="help-text">Pick a color harmony to shift the shadow and highlight hues relative to the midtone.</p>
           <fieldset class="preset-options" id="preset-options">
             <legend>Preset</legend>
             <label class="preset-option">
@@ -90,18 +94,19 @@
 
         <section class="step" id="controls-step" hidden>
           <h2>Adjustments</h2>
+          <p class="help-text">Fine-tune how strongly the grade is applied and how it's weighted across tones.</p>
           <div class="adjustments-row">
             <div class="range-row">
-              <label for="blending-range">Blending</label>
-              <input type="range" id="blending-range" min="0" max="100" value="20" />
+              <label for="blending-range" title="How strongly the graded colors are blended with the original image.">Blending</label>
+              <input type="range" id="blending-range" min="0" max="100" value="20" title="How strongly the graded colors are blended with the original image." />
               <span id="blending-value">20</span>
             </div>
             <div class="range-row">
-              <label for="balance-range">Balance</label>
-              <input type="range" id="balance-range" min="-100" max="100" value="0" />
+              <label for="balance-range" title="Shifts the grade's weight toward shadows (negative) or highlights (positive).">Balance</label>
+              <input type="range" id="balance-range" min="-100" max="100" value="0" title="Shifts the grade's weight toward shadows (negative) or highlights (positive)." />
               <span id="balance-value">0</span>
             </div>
-            <label class="checkbox-row" for="skin-protection-toggle">
+            <label class="checkbox-row" for="skin-protection-toggle" title="Reduces the grading effect on skin-tone pixels in the preview.">
               <input type="checkbox" id="skin-protection-toggle" />
               Protect skin tones in preview
             </label>
@@ -111,6 +116,7 @@
 
       <section class="step" id="compare-step" hidden>
         <h2>Compare</h2>
+        <p class="help-text">Drag the vertical divider to compare the graded preview against the original photo.</p>
         <div id="compare-labels">
           <div>Preview</div>
           <div>Original</div>
@@ -125,8 +131,10 @@
 
     <section class="step" id="output-step" hidden>
       <h2>Output</h2>
+      <p class="help-text">Values ready to key into NX Studio's Color Blender and Color Grading panels.</p>
 
       <h3>Color Blender</h3>
+      <p class="help-text">Per-channel hue, chroma, and brightness offsets for NX Studio's Color Blender tool.</p>
       <table id="color-blender-table">
         <thead>
           <tr><th>Channel</th><th>Hue</th><th>Chroma</th><th>Brightness</th></tr>
@@ -135,6 +143,7 @@
       </table>
 
       <h3>Color Grading</h3>
+      <p class="help-text">Hue, chroma, and brightness for each tonal zone, plus the overall blending and balance.</p>
       <table id="output-table">
         <thead>
           <tr><th>Zone</th><th>Hue</th><th>Chroma</th><th>Brightness</th></tr>
