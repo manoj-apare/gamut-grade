@@ -11,6 +11,10 @@ import {
   renderOutputTable,
   renderColorBlenderTable,
   setPresetSelection,
+  getSavedOutputFormat,
+  wireOutputFormatOptions,
+  setOutputFormatSelection,
+  applyOutputFormatChrome,
 } from './ui/controls.js';
 
 const ANALYSIS_MAX_DIMENSION = 200;
@@ -41,7 +45,14 @@ const elements = {
   presetStep: document.getElementById('preset-step'),
   controlsStep: document.getElementById('controls-step'),
   compareStep: document.getElementById('compare-step'),
+  outputFormatStep: document.getElementById('output-format-step'),
+  outputFormatOptions: document.getElementById('output-format-options'),
   outputStep: document.getElementById('output-step'),
+  colorBlenderSection: document.getElementById('color-blender-section'),
+  colorBlenderChromaHeader: document.getElementById('color-blender-chroma-header'),
+  colorBlenderBrightnessHeader: document.getElementById('color-blender-brightness-header'),
+  gradingChromaHeader: document.getElementById('grading-chroma-header'),
+  gradingBrightnessHeader: document.getElementById('grading-brightness-header'),
 };
 
 const state = {
@@ -52,7 +63,9 @@ const state = {
   blending: 20,
   balance: 0,
   skinProtection: false,
+  outputFormat: getSavedOutputFormat(),
 };
+setOutputFormatSelection(elements, state.outputFormat);
 
 let fullResImageData = null;
 let analysisImageData = null;
@@ -61,6 +74,7 @@ const worker = new Worker(new URL('./workers/analyze.worker.js', import.meta.url
 wireThemeToggle(elements.themeToggle);
 wireControls(elements, state, recompute);
 wireColorMethodSelect(elements, state, runAnalysis);
+wireOutputFormatOptions(elements, state, recompute);
 wireCompareSlider(elements);
 elements.fileInput.addEventListener('change', handleFileSelected);
 
@@ -122,7 +136,7 @@ worker.onmessage = (event) => {
 };
 
 function showSteps() {
-  for (const step of [elements.methodStep, elements.presetStep, elements.controlsStep, elements.compareStep, elements.outputStep]) {
+  for (const step of [elements.methodStep, elements.presetStep, elements.controlsStep, elements.compareStep, elements.outputFormatStep, elements.outputStep]) {
     step.hidden = false;
   }
 }
@@ -155,7 +169,8 @@ function recompute() {
     blending: state.blending,
     balance: state.balance,
   });
-  renderOutputTable(elements, nxExport);
+  applyOutputFormatChrome(elements, state.outputFormat);
+  renderOutputTable(elements, nxExport, state.outputFormat);
 
   const colorBlender = computeColorBlender(gradedZoneColors, state.blending);
   renderColorBlenderTable(elements, colorBlender);

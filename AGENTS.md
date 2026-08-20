@@ -239,6 +239,26 @@ with an explicit toggle, and the override persists across visits.
 - Check text contrast against `--bg` meets at least 4.5:1 (WCAG AA) in
   **both** the dark and light palettes.
 
+### Output format — NX Studio vs Lightroom
+
+The Output section's numbers are the same regardless of format — only the
+labels change. A `.preset-options`-style radio group (see "Harmony preset")
+in its own "Output format" step, right before "Output", lets the user pick
+`nxstudio` or `lightroom`; **default is `lightroom`**, persisted to
+`localStorage` under `gamut-grade-output-format` the same way the theme
+toggle persists under `gamut-grade-theme`.
+
+- **Color Grading table** (Shadow/Mid/Highlight + Hue/Chroma/Brightness +
+  Blending/Balance): relabels cleanly 1:1 — NX Studio's Flexible Color tool
+  and Lightroom's Color Grading panel share the same fields and ranges, just
+  different zone names (Shadow/Mid/Highlight vs Shadows/Midtones/
+  Highlights) and column names (Chroma/Brightness vs Saturation/Luminance).
+  "Blending" and "Balance" are spelled the same in both apps.
+- **Color Blender table** (8 channels): shown only for `nxstudio`, hidden
+  entirely for `lightroom`. Lightroom's closest tool, Color Mixer, uses
+  relative ±100 hue/sat/lum shifts per channel, not the absolute values this
+  app computes — there's no faithful relabel, so don't try to force one.
+
 ### Image preview framing
 
 White border + dark mat around the preview canvas, same treatment scaled
@@ -307,9 +327,10 @@ vite.config.js
 - **Skin tone protection**: design is settled (preview-only tint dampening
   in the skin-hue band, gated by a user toggle — see UI/UX section above)
   but not yet implemented.
-- **XMP/Lightroom export**: explicitly out of scope for now — NX Studio
-  number table + live preview only. Don't add Lightroom-specific export
-  code unless requested.
+- **XMP/Lightroom export**: actual file export remains explicitly out of
+  scope — no `.xmp`/preset-file generation. What *is* implemented is a
+  display-only **Output format** selector (see below): the same computed
+  numbers, relabeled for either app's terminology.
 
 Bucket thresholds, the Balance formula, the theme `localStorage` key, and
 the GitHub Pages deployment target are all resolved above (Core pipeline

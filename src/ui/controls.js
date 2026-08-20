@@ -1,6 +1,17 @@
 import { COLOR_BLENDER_CHANNELS } from '../lib/color-blender.js';
 
 const THEME_STORAGE_KEY = 'gamut-grade-theme';
+const OUTPUT_FORMAT_STORAGE_KEY = 'gamut-grade-output-format';
+
+const ZONE_LABELS_BY_FORMAT = {
+  nxstudio: { shadow: 'Shadows', mid: 'Mid-tone', highlight: 'Highlights' },
+  lightroom: { shadow: 'Shadows', mid: 'Midtones', highlight: 'Highlights' },
+};
+
+const COLUMN_LABELS_BY_FORMAT = {
+  nxstudio: { chroma: 'Chroma', brightness: 'Brightness' },
+  lightroom: { chroma: 'Saturation', brightness: 'Luminance' },
+};
 
 export function debounce(fn, wait) {
   let timer = null;
@@ -38,6 +49,35 @@ export function wireColorMethodSelect(elements, state, onChange) {
     state.colorMethod = elements.colorMethodSelect.value;
     onChange();
   });
+}
+
+export function getSavedOutputFormat() {
+  const saved = localStorage.getItem(OUTPUT_FORMAT_STORAGE_KEY);
+  return saved === 'nxstudio' || saved === 'lightroom' ? saved : 'lightroom';
+}
+
+export function wireOutputFormatOptions(elements, state, onChange) {
+  elements.outputFormatOptions.addEventListener('change', (event) => {
+    if (event.target.name !== 'output-format') return;
+    state.outputFormat = event.target.value;
+    localStorage.setItem(OUTPUT_FORMAT_STORAGE_KEY, state.outputFormat);
+    onChange();
+  });
+}
+
+export function setOutputFormatSelection(elements, format) {
+  for (const radio of elements.outputFormatOptions.querySelectorAll('input[name="output-format"]')) {
+    radio.checked = radio.value === format;
+  }
+}
+
+export function applyOutputFormatChrome(elements, format) {
+  const columns = COLUMN_LABELS_BY_FORMAT[format];
+  elements.colorBlenderChromaHeader.textContent = columns.chroma;
+  elements.colorBlenderBrightnessHeader.textContent = columns.brightness;
+  elements.gradingChromaHeader.textContent = columns.chroma;
+  elements.gradingBrightnessHeader.textContent = columns.brightness;
+  elements.colorBlenderSection.hidden = format === 'lightroom';
 }
 
 export function wireControls(elements, state, onChange) {
@@ -84,11 +124,12 @@ export function renderSwatches(elements, zoneColors) {
   }
 }
 
-export function renderOutputTable(elements, nxExport) {
+export function renderOutputTable(elements, nxExport, format) {
+  const zoneLabels = ZONE_LABELS_BY_FORMAT[format];
   const rows = [
-    ['Shadow', nxExport.zones.shadow],
-    ['Mid', nxExport.zones.mid],
-    ['Highlight', nxExport.zones.highlight],
+    [zoneLabels.shadow, nxExport.zones.shadow],
+    [zoneLabels.mid, nxExport.zones.mid],
+    [zoneLabels.highlight, nxExport.zones.highlight],
   ];
 
   elements.outputTableBody.innerHTML = rows
