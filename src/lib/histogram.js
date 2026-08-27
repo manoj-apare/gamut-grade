@@ -1,9 +1,10 @@
-import { rgbToHsl, circularHueMean } from './color-convert.js';
+import quantize from 'quantize';
+import { rgbToHsl } from './color-convert.js';
 
 export const CONFIG = {
   shadowPercentile: 33,
   highlightPercentile: 66,
-  hueBinCount: 36, // 10° bins
+  paletteColorCount: 8, // colors quantize buckets each zone into before picking the dominant one
 };
 
 export function luminance(r, g, b) {
@@ -48,49 +49,24 @@ export function bucketPixels(pixels, thresholds) {
     const b = pixels[i + 2];
     const l = luminance(r, g, b);
     const zone = l <= shadowT ? 'shadow' : l >= highlightT ? 'highlight' : 'mid';
-    zones[zone].push(rgbToHsl(r, g, b));
+    zones[zone].push([r, g, b]);
   }
   return zones;
 }
 
-// Histogram-mode dominant color: bins hues, weights each pixel's contribution
-// by chroma (saturation) so near-gray pixels barely influence the result,
-// then returns the weighted-average color of the winning (most common) bin
-// rather than a plain mean — avoids muddying distinct colors together.
-export function dominantColor(hslPixels, config = CONFIG) {
-  if (hslPixels.length === 0) return { h: 0, s: 0, l: 50 };
+function averageRgb(rgbPixels) {
+  const sum = rgbPixels.reduce((acc, [r, g, b]) => [acc[0] + r, acc[1] + g, acc[2] + b], [0, 0, 0]);
+  return [sum[0] / rgbPixels.length, sum[1] / rgbPixels.length, sum[2] / rgbPixels.length];
+}
 
-  const binCount = config.hueBinCount;
-  const binSize = 360 / binCount;
-  const binWeights = new Array(binCount).fill(0);
+// Histogram-mode dominant color: median-cut quantizes the zone's RGB pixels
+// into a small palette (quantize) and takes the most-represented color.
+export function dominantColor(rgbPixels, config = CONFIG) {
+  if (rgbPixels.length === 0) return { h: 0, s: 0, l: 50 };
 
-  for (const { h, s } of hslPixels) {
-    const chromaWeight = s / 100;
-    const bin = Math.min(binCount - 1, Math.floor(h / binSize));
-    binWeights[bin] += chromaWeight;
-  }
+  const cmap = quantize(rgbPixels, config.paletteColorCount);
+  const palette = cmap ? cmap.palette() : [];
+  const [r, g, b] = palette.length > 0 ? palette[0] : averageRgb(rgbPixels);
 
-  const totalChromaWeight = binWeights.reduce((sum, w) => sum + w, 0);
-
-  if (totalChromaWeight < 1e-6) {
-    // Zone is effectively achromatic — hue is meaningless, average s/l only.
-    const s = hslPixels.reduce((sum, p) => sum + p.s, 0) / hslPixels.length;
-    const l = hslPixels.reduce((sum, p) => sum + p.l, 0) / hslPixels.length;
-    return { h: 0, s, l };
-  }
-
-  let winningBin = 0;
-  for (let i = 1; i < binCount; i++) {
-    if (binWeights[i] > binWeights[winningBin]) winningBin = i;
-  }
-
-  const binPixels = hslPixels.filter(({ h }) => Math.min(binCount - 1, Math.floor(h / binSize)) === winningBin);
-  const weights = binPixels.map((p) => p.s / 100);
-  const weightSum = weights.reduce((sum, w) => sum + w, 0);
-
-  const h = circularHueMean(binPixels.map((p) => p.h), weights);
-  const s = binPixels.reduce((sum, p, idx) => sum + p.s * weights[idx], 0) / weightSum;
-  const l = binPixels.reduce((sum, p) => sum + p.l, 0) / binPixels.length;
-
-  return { h, s, l };
+  return rgbToHsl(r, g, b);
 }

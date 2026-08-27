@@ -1,52 +1,25 @@
+import { converter } from 'culori';
+
+const toHsl = converter('hsl');
+const toRgb = converter('rgb');
+
+function clamp01(value) {
+  return Math.min(1, Math.max(0, value));
+}
+
 export function rgbToHsl(r, g, b) {
-  const rn = r / 255;
-  const gn = g / 255;
-  const bn = b / 255;
-  const max = Math.max(rn, gn, bn);
-  const min = Math.min(rn, gn, bn);
-  const l = (max + min) / 2;
-  const delta = max - min;
-
-  if (delta === 0) {
-    return { h: 0, s: 0, l: l * 100 };
-  }
-
-  const s = delta / (1 - Math.abs(2 * l - 1));
-
-  let h;
-  if (max === rn) {
-    h = ((gn - bn) / delta) % 6;
-  } else if (max === gn) {
-    h = (bn - rn) / delta + 2;
-  } else {
-    h = (rn - gn) / delta + 4;
-  }
-  h *= 60;
-  if (h < 0) h += 360;
-
-  return { h, s: s * 100, l: l * 100 };
+  const hsl = toHsl({ mode: 'rgb', r: r / 255, g: g / 255, b: b / 255 });
+  // culori omits `h` (undefined) for achromatic colors; the rest of this app
+  // expects a numeric hue even when it's meaningless, so default it to 0.
+  return { h: hsl.h ?? 0, s: (hsl.s ?? 0) * 100, l: (hsl.l ?? 0) * 100 };
 }
 
 export function hslToRgb(h, s, l) {
-  const sn = s / 100;
-  const ln = l / 100;
-  const c = (1 - Math.abs(2 * ln - 1)) * sn;
-  const hp = (((h % 360) + 360) % 360) / 60;
-  const x = c * (1 - Math.abs((hp % 2) - 1));
-  let r1, g1, b1;
-
-  if (hp < 1) [r1, g1, b1] = [c, x, 0];
-  else if (hp < 2) [r1, g1, b1] = [x, c, 0];
-  else if (hp < 3) [r1, g1, b1] = [0, c, x];
-  else if (hp < 4) [r1, g1, b1] = [0, x, c];
-  else if (hp < 5) [r1, g1, b1] = [x, 0, c];
-  else [r1, g1, b1] = [c, 0, x];
-
-  const m = ln - c / 2;
+  const rgb = toRgb({ mode: 'hsl', h, s: s / 100, l: l / 100 });
   return {
-    r: Math.round((r1 + m) * 255),
-    g: Math.round((g1 + m) * 255),
-    b: Math.round((b1 + m) * 255),
+    r: Math.round(clamp01(rgb.r) * 255),
+    g: Math.round(clamp01(rgb.g) * 255),
+    b: Math.round(clamp01(rgb.b) * 255),
   };
 }
 

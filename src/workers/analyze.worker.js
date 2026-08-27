@@ -1,5 +1,4 @@
 import { computeBucketThresholds, bucketPixels, dominantColor } from '../lib/histogram.js';
-import { rgbToHsl } from '../lib/color-convert.js';
 import { kMeansZoneColors } from '../lib/kmeans.js';
 import { suggestHarmonyPreset } from '../lib/harmony.js';
 import { computeBalance } from '../lib/nxstudio-export.js';
@@ -14,11 +13,11 @@ self.onmessage = (event) => {
 
   let zoneColors;
   if (colorMethod === 'kmeans') {
-    const hslPixels = [];
+    const rgbPixels = [];
     for (let i = 0; i < pixels.length; i += 4) {
-      hslPixels.push(rgbToHsl(pixels[i], pixels[i + 1], pixels[i + 2]));
+      rgbPixels.push([pixels[i], pixels[i + 1], pixels[i + 2]]);
     }
-    zoneColors = kMeansZoneColors(hslPixels);
+    zoneColors = kMeansZoneColors(rgbPixels);
   } else {
     const zones = bucketPixels(pixels, thresholds);
     zoneColors = {

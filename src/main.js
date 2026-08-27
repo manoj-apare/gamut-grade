@@ -1,8 +1,10 @@
 import { applyHarmonyPreset } from './lib/harmony.js';
 import { toNxStudioExport } from './lib/nxstudio-export.js';
 import { computeColorBlender } from './lib/color-blender.js';
+import { rgbToHsl } from './lib/color-convert.js';
 import { renderPreview } from './ui/canvas-preview.js';
 import { wireCompareSlider, paintCompare } from './ui/compare-slider.js';
+import { paintPickCanvas, wireManualPicker } from './ui/manual-picker.js';
 import {
   wireControls,
   wireColorMethodSelect,
@@ -42,6 +44,9 @@ const elements = {
   colorBlenderTableBody: document.querySelector('#color-blender-table tbody'),
   themeToggle: document.getElementById('theme-toggle'),
   methodStep: document.getElementById('method-step'),
+  methodHelpDefault: document.getElementById('method-help-default'),
+  methodHelpManual: document.getElementById('method-help-manual'),
+  manualPickCanvas: document.getElementById('manual-pick-canvas'),
   presetStep: document.getElementById('preset-step'),
   controlsStep: document.getElementById('controls-step'),
   compareStep: document.getElementById('compare-step'),
@@ -76,7 +81,14 @@ wireControls(elements, state, recompute);
 wireColorMethodSelect(elements, state, runAnalysis);
 wireOutputFormatOptions(elements, state, recompute);
 wireCompareSlider(elements);
+const manualPicker = wireManualPicker(elements, state, handleManualSample);
 elements.fileInput.addEventListener('change', handleFileSelected);
+
+function handleManualSample(zone, { r, g, b }) {
+  state.zoneColors = { ...state.zoneColors, [zone]: rgbToHsl(r, g, b) };
+  renderSwatches(elements, state.zoneColors);
+  recompute();
+}
 
 function handleFileSelected(event) {
   const file = event.target.files[0];
@@ -131,6 +143,12 @@ worker.onmessage = (event) => {
     : 'No strong harmony match — pick a preset manually.';
 
   renderSwatches(elements, zoneColors);
+  if (state.colorMethod === 'manual') {
+    paintPickCanvas(elements, fullResImageData);
+    manualPicker.activate();
+  } else {
+    manualPicker.deactivate();
+  }
   showSteps();
   recompute();
 };

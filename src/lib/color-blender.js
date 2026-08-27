@@ -42,13 +42,15 @@ export function computeColorBlender(zoneColors, blending) {
     const proximity = Math.max(0, 1 - nearestDistance / HUE_WINDOW_DEGREES);
     const weight = proximity * (blending / 100);
 
-    const hue = circularHueMean([channel.hue, nearestZone.h], [1 - weight, weight]);
+    const blendedHue = circularHueMean([channel.hue, nearestZone.h], [1 - weight, weight]);
+    const hueShift = ((blendedHue - channel.hue + 540) % 360) - 180;
     const chroma = nearestZone.s * weight;
     const brightness = (nearestZone.brightness ?? 0) * weight;
 
+    // NX Studio's Color Blender expects Hue/Chroma/Brightness as offsets in [-100, 100].
     result[channel.key] = {
-      hue: Math.round(((hue % 360) + 360) % 360),
-      chroma: Math.round(clamp(chroma, 0, 100)),
+      hue: Math.round(clamp(hueShift, -100, 100)),
+      chroma: Math.round(clamp(chroma, -100, 100)),
       brightness: Math.round(clamp(brightness, -100, 100)),
     };
   }

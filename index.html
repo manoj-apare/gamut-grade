@@ -35,11 +35,14 @@
       <h2>Color selection method</h2>
       <p class="help-text">Choose how the dominant color for each tonal zone is extracted from the photo.</p>
       <label for="color-method-select">Method</label>
-      <select id="color-method-select" title="Histogram bins pixels by brightness; K-Means clusters similar colors together.">
+      <select id="color-method-select" title="Histogram bins pixels by brightness; K-Means clusters similar colors together; Manual lets you click the photo to pick each color yourself.">
         <option value="histogram">Histogram</option>
         <option value="kmeans">K-Means</option>
+        <option value="manual">Manual</option>
       </select>
-      <p class="help-text">The swatches below show the shadow, midtone, and highlight colors found in the photo.</p>
+      <p class="help-text" id="method-help-default">The swatches below show the shadow, midtone, and highlight colors found in the photo.</p>
+      <p class="help-text" id="method-help-manual" hidden>Click a swatch below to arm it, then click a point on the photo to sample that color.</p>
+      <canvas id="manual-pick-canvas" hidden></canvas>
       <div class="swatches">
         <div class="swatch-group">
           <div class="swatch" id="swatch-shadow"></div>

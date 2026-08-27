@@ -24,6 +24,13 @@ happens in the browser via Canvas API.
 - Web Worker for histogram/dominant-color computation so the main thread and
   preview stay responsive on large images.
 - No backend, no database, no external API calls at runtime.
+- **`quantize`** — median-cut color quantization, used for histogram-mode
+  per-zone dominant color (`histogram.js`'s `dominantColor`).
+- **`ml-kmeans`** — k-means clustering, used for the k-means whole-image
+  zone-color extraction (`kmeans.js`'s `kMeansZoneColors`).
+- **`culori`** — production RGB↔HSL conversion (`color-convert.js`'s
+  `rgbToHsl`/`hslToRgb`). `circularHueDistance`/`circularHueMean` stay
+  hand-rolled — culori has no circular-hue-aware equivalent.
 
 ## Core pipeline
 
@@ -45,15 +52,14 @@ happens in the browser via Canvas API.
    section):
    - **Histogram** (default): bucket pixels into shadow/mid/highlight using
      the step-3 thresholds, then histogram-mode dominant color per bucket
-     (`histogram.js`'s `dominantColor`) — bins hues, weights by chroma,
-     returns the weighted-average color of the winning bin. Near-gray/
-     low-saturation pixels contribute a weak hue signal and are
-     down-weighted, same principle used everywhere hue is averaged.
-   - **K-Means**: run k=3 clustering over *all* analysis pixels directly
-     (`kmeans.js`'s `kMeansZoneColors`) — no luminance bucketing involved.
-     Centroid hue updates use the same chroma-weighted circular mean as the
-     histogram path. Resulting 3 centroids are sorted by mean luminance
-     ascending and labeled shadow/mid/highlight by rank.
+     (`histogram.js`'s `dominantColor`) — median-cut quantizes each
+     bucket's RGB pixels (`quantize`) into a small palette and takes the
+     most-represented color.
+   - **K-Means**: run k=3 clustering (`ml-kmeans`) over *all* analysis
+     pixels' RGB values directly (`kmeans.js`'s `kMeansZoneColors`) — no
+     luminance bucketing involved. Resulting 3 centroids are converted to
+     HSL, sorted by luminance ascending, and labeled shadow/mid/highlight
+     by rank.
    - Both paths return the same `{shadow, mid, highlight}` shape, so
      everything downstream (harmony matching, preview, exports, Color
      Blender) is unaware of which method produced it.
@@ -168,9 +174,10 @@ preview that looks worse than what they'll actually see after manually
 tuning in NX Studio.
 
 - **Detection**: pixels/regions whose hue falls in the skin-tone band
-  (~10°–40°) with moderate-to-high saturation and mid luminance. Reuse the
-  chroma-weighting already required for dominant-color extraction (Core
-  pipeline step 4) rather than a separate pass.
+  (~10°–40°) with moderate-to-high saturation and mid luminance, computed
+  via `rgbToHsl` directly on preview pixels — there's no shared
+  chroma-weighting machinery to reuse (Core pipeline step 4's dominant-color
+  extraction is plain-RGB quantize/k-means, not hue-weighted).
 - **Effect when enabled**: reduce live-preview/compare tint strength
   specifically over skin-hue pixels/regions. Global Blending/Balance and
   the exported numbers (both Color Blender and Color Grading) are
@@ -285,12 +292,12 @@ than a different treatment.
 ```
 /src
   /lib
-    histogram.js        # luminance thresholds, histogram-mode dominant color
-    kmeans.js             # global k=3 clustering, alternative zone-color extraction
+    histogram.js        # luminance thresholds, histogram-mode dominant color (via quantize)
+    kmeans.js             # global k=3 clustering, alternative zone-color extraction (via ml-kmeans)
     harmony.js           # hue template matching + generation for 5 presets
     color-blender.js      # hue-proximity formula -> 8-channel Color Blender values
     nxstudio-export.js   # convert internal color state -> NX Studio field values
-    color-convert.js     # RGB <-> HSL helpers
+    color-convert.js     # RGB <-> HSL helpers (culori-backed)
   /workers
     analyze.worker.js     # runs thresholds + zone-color extraction off main thread
   /ui
