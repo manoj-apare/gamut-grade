@@ -1,0 +1,64 @@
+/*
+ * style.css — Gamut Grade global styles.
+ *
+ * Monochrome palette; color appears only in swatches and the uploaded image.
+ * Stub: full styles to be implemented in the Polish milestone.
+ */
+
+/* Base palette (dark default, follows prefers-color-scheme) */
+:root {
+  --bg: #111;
+  --surface: #1c1c1c;
+  --border: #333;
+  --text: #f2f2f2;
+  --text-dim: #999;
+  --accent: #fff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #fafafa;
+    --surface: #f0f0f0;
+    --border: #ccc;
+    --text: #111;
+    --text-dim: #555;
+    --accent: #000;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #111;
+  --surface: #1c1c1c;
+  --border: #333;
+  --text: #f2f2f2;
+  --text-dim: #999;
+  --accent: #fff;
+}
+
+:root[data-theme="light"] {
+  --bg: #fafafa;
+  --surface: #f0f0f0;
+  --border: #ccc;
+  --text: #111;
+  --text-dim: #555;
+  --accent: #000;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 80vw;
+  margin: 0 auto;
+  padding: 1rem;
+}
