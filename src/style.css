@@ -62,3 +62,108 @@ main {
   margin: 0 auto;
   padding: 1rem;
 }
+
+/* ---------------------------------------------------------------------------
+ * Color Tray (tray.ts)
+ * --------------------------------------------------------------------------- */
+
+/* Section headings */
+section h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-bottom: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.tray-empty-hint {
+  color: var(--text-dim);
+  font-size: 0.875rem;
+  font-style: italic;
+}
+
+/* The <ul> itself */
+ul.color-tray {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0;
+}
+
+/* Each swatch row */
+.tray-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+/* Color swatch block */
+.tray-swatch {
+  display: inline-block;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+/* Hex label */
+.tray-hex {
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  color: var(--text);
+  min-width: 6ch;
+}
+
+/* Color name */
+.tray-name {
+  font-size: 0.875rem;
+  color: var(--text);
+  flex: 1;
+}
+
+/* Source badge */
+.tray-badge {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.tray-badge--histogram { border-color: var(--border); }
+.tray-badge--kmeans    { border-color: var(--border); }
+.tray-badge--manual    { border-color: var(--border); }
+
+/* Remove button */
+.tray-remove {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 1rem;
+  line-height: 1;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.tray-remove:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* Downstream gate: visually dim disabled sections */
+.tray-gated {
+  opacity: 0.4;
+  pointer-events: none;
+  user-select: none;
+}

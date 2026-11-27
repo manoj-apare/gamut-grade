@@ -5,16 +5,50 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Gamut Grade</title>
     <link rel="stylesheet" href="/src/style.css" />
+    <script type="module">
+      // Apply saved theme before first paint to avoid flash (§9.1).
+      const saved = localStorage.getItem('gamut-grade-theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    </script>
   </head>
   <body>
     <header>
       <h1>Gamut Grade</h1>
     </header>
     <main>
-      <!-- App sections will be rendered here -->
+      <!-- Step 1 — Upload -->
+      <section id="upload-section" aria-labelledby="upload-title">
+        <h2 id="upload-title">1 — Upload</h2>
+        <!-- upload.ts renders the file input, canvas, and error element here -->
+      </section>
+
+      <!-- Step 2 — Colors (tray.ts) -->
+      <section id="tray-section" aria-labelledby="tray-title">
+        <!-- tray.ts renders the heading, list, and empty-state hint here -->
+      </section>
+
+      <!-- Step 3 — Harmony (harmony-select.ts) — gated by tray -->
+      <section id="harmony-section" aria-labelledby="harmony-title" data-tray-gate aria-disabled="true">
+        <h2 id="harmony-title">3 — Choose Harmony</h2>
+        <!-- harmony-select.ts renders the radio group here -->
+      </section>
+
+      <!-- Step 4 — Adjustments (controls.ts) — gated by tray -->
+      <section id="adjustments-section" aria-labelledby="adjustments-title" data-tray-gate aria-disabled="true">
+        <h2 id="adjustments-title">4 — Adjustments</h2>
+        <!-- controls.ts renders Strength, Softness, Tonal correction here -->
+      </section>
+
+      <!-- Step 5 — darktable Guide (guide-panel.ts) — gated by tray -->
+      <section id="guide-section" aria-labelledby="guide-title" data-tray-gate aria-disabled="true">
+        <h2 id="guide-title">5 — darktable Guide</h2>
+        <!-- guide-panel.ts renders the guide and Copy button here -->
+      </section>
     </main>
     <footer>
-      <!-- Footer content -->
+      <p>No data leaves your browser.</p>
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
