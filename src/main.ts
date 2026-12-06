@@ -11,6 +11,8 @@ import { init as initUpload, render as renderUpload } from './ui/upload.js';
 import { init as initCanvasPicker, clearIndicator } from './ui/canvas-picker.js';
 import { init as initTray, render as renderTray } from './ui/tray.js';
 import { init as initControls, render as renderControls } from './ui/controls.js';
+import { init as initHarmonySelect, render as renderHarmonySelect } from './ui/harmony-select.js';
+import { init as initGuidePanel, render as renderGuidePanel } from './ui/guide-panel.js';
 
 // ---------------------------------------------------------------------------
 // Initial state
@@ -91,7 +93,9 @@ function runAnalysis(imageData: ImageData): void {
 function onStateChange(next: AppState): void {
   Object.assign(state, next);
   renderTray(state);
+  renderHarmonySelect(state);
   renderControls(state);
+  renderGuidePanel(state);
 }
 
 // ---------------------------------------------------------------------------
@@ -216,6 +220,26 @@ function bootstrap(): void {
   if (adjustmentsSection) {
     initControls(adjustmentsSection, state, onStateChange, onMethodChange);
   }
+
+  // Initialise the harmony scheme selector.
+  const harmonySection = document.getElementById('harmony-section');
+  if (harmonySection) {
+    initHarmonySelect(harmonySection, state, onStateChange);
+  }
+
+  // Initialise the guide panel.
+  const guideSection = document.getElementById('guide-section');
+  if (guideSection) {
+    initGuidePanel(guideSection, state);
+  }
 }
 
-bootstrap();
+// ---------------------------------------------------------------------------
+// Entry point
+// ---------------------------------------------------------------------------
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootstrap);
+} else {
+  bootstrap();
+}
