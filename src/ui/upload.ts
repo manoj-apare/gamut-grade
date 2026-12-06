@@ -79,6 +79,14 @@ export function init(
 /**
  * Render (or re-render) the upload section into the given container.
  * Safe to call multiple times; recreates elements only when missing.
+ *
+ * DOM structure produced:
+ *   <label>Upload JPEG: <input #upload-input></label>
+ *   <p #upload-error role="alert" class="error-msg">   (hidden by default)
+ *   <div class="canvas-placeholder">                   (shown until image loads)
+ *   <div class="canvas-frame">
+ *     <canvas #upload-canvas>
+ *   </div>
  */
 export function render(container: HTMLElement): void {
   // --- file input ---
@@ -96,23 +104,37 @@ export function render(container: HTMLElement): void {
     container.appendChild(label);
   }
 
-  // --- inline error message ---
+  // --- inline error message (styled via .error-msg in style.css) ---
   if (!container.querySelector('#upload-error')) {
     const err = document.createElement('p');
     err.id = 'upload-error';
-    err.role = 'alert';
-    err.style.display = 'none';
+    err.setAttribute('role', 'alert');
+    err.className = 'error-msg';
+    // display: none by default; CSS controls this via .error-msg rule.
     container.appendChild(err);
   }
 
-  // --- display canvas ---
-  if (!container.querySelector('#upload-canvas')) {
+  // --- placeholder shown before an image is loaded ---
+  if (!container.querySelector('.canvas-placeholder')) {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'canvas-placeholder';
+    placeholder.textContent = 'Upload a JPEG to begin';
+    container.appendChild(placeholder);
+  }
+
+  // --- canvas frame + display canvas ---
+  if (!container.querySelector('.canvas-frame')) {
+    const frame = document.createElement('div');
+    frame.className = 'canvas-frame';
+
     const canvas = document.createElement('canvas');
     canvas.id = 'upload-canvas';
     // Sizing is driven by the loaded image; start collapsed.
     canvas.width = 0;
     canvas.height = 0;
-    container.appendChild(canvas);
+
+    frame.appendChild(canvas);
+    container.appendChild(frame);
   }
 
   // Update module-level refs in case this is the first render.
@@ -129,7 +151,8 @@ export function render(container: HTMLElement): void {
 function showError(message: string, clearCanvas = false): void {
   if (errorEl) {
     errorEl.textContent = message;
-    errorEl.style.display = '';
+    // Remove the CSS-hidden class so the element becomes visible.
+    errorEl.classList.remove('error-msg--hidden');
   }
   if (clearCanvas && displayCanvas) {
     const ctx = displayCanvas.getContext('2d');
@@ -138,6 +161,8 @@ function showError(message: string, clearCanvas = false): void {
     displayCanvas.height = 0;
     currentImage = null;
     _onAnalysisImage(null);
+    // Show the placeholder again when the canvas is cleared.
+    setPlaceholderVisible(true);
   }
 }
 
@@ -145,7 +170,21 @@ function showError(message: string, clearCanvas = false): void {
 function clearError(): void {
   if (errorEl) {
     errorEl.textContent = '';
-    errorEl.style.display = 'none';
+    errorEl.classList.add('error-msg--hidden');
+  }
+}
+
+/** Show or hide the pre-image placeholder. */
+function setPlaceholderVisible(visible: boolean): void {
+  // The placeholder is a sibling of .canvas-frame inside the upload section.
+  // Walk up from the canvas to find the nearest section/container, then query.
+  const container = displayCanvas?.closest('section') ?? displayCanvas?.parentElement?.parentElement;
+  const ph = container?.querySelector<HTMLElement>('.canvas-placeholder');
+  if (!ph) return;
+  if (visible) {
+    ph.removeAttribute('hidden');
+  } else {
+    ph.setAttribute('hidden', '');
   }
 }
 
@@ -185,6 +224,9 @@ function handleFile(
         ctx.drawImage(img, 0, 0);
       }
     }
+
+    // Hide the placeholder now that an image is loaded.
+    setPlaceholderVisible(false);
 
     // Build the downscaled analysis copy.
     const analysisData = buildAnalysisCopy(img);

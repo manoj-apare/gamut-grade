@@ -16,38 +16,40 @@
   <body>
     <header>
       <h1>Gamut Grade</h1>
+      <button type="button" id="theme-toggle" aria-label="Switch to dark theme">Dark mode</button>
     </header>
     <main>
       <!-- Step 1 — Upload -->
-      <section id="upload-section" aria-labelledby="upload-title">
-        <h2 id="upload-title">1 — Upload</h2>
+      <section class="step-card" id="upload-section" aria-labelledby="step-1-title">
+        <h2 id="step-1-title">1 — Upload</h2>
         <!-- upload.ts renders the file input, canvas, and error element here -->
       </section>
 
       <!-- Step 2 — Colors (tray.ts) -->
-      <section id="tray-section" aria-labelledby="tray-title">
+      <section class="step-card" id="tray-section" aria-labelledby="step-2-title">
+        <h2 id="step-2-title">2 — Colors</h2>
         <!-- tray.ts renders the heading, list, and empty-state hint here -->
       </section>
 
       <!-- Step 3 — Harmony (harmony-select.ts) — gated by tray -->
-      <section id="harmony-section" aria-labelledby="harmony-title" data-tray-gate aria-disabled="true">
-        <h2 id="harmony-title">3 — Choose Harmony</h2>
+      <section class="step-card" id="harmony-section" aria-labelledby="step-3-title" aria-disabled="true">
+        <h2 id="step-3-title">3 — Harmony</h2>
         <!-- harmony-select.ts renders the radio group here -->
       </section>
 
       <!-- Step 4 — Adjustments (controls.ts) — gated by tray -->
-      <section id="adjustments-section" aria-labelledby="adjustments-title" data-tray-gate aria-disabled="true">
-        <h2 id="adjustments-title">4 — Adjustments</h2>
+      <section class="step-card" id="adjustments-section" aria-labelledby="step-4-title" aria-disabled="true">
+        <h2 id="step-4-title">4 — Adjustments</h2>
         <!-- controls.ts renders Strength, Softness, Tonal correction here -->
       </section>
 
-      <!-- Step 5 — darktable Guide (guide-panel.ts) — gated by tray -->
-      <section id="guide-section" aria-labelledby="guide-title" data-tray-gate aria-disabled="true">
-        <h2 id="guide-title">5 — darktable Guide</h2>
+      <!-- Step 5 — darktable Guide (guide-panel.ts) — gated by tray + scheme -->
+      <section class="step-card" id="guide-section" aria-labelledby="step-5-title" aria-disabled="true">
+        <h2 id="step-5-title">5 — Guide</h2>
         <!-- guide-panel.ts renders the guide and Copy button here -->
       </section>
     </main>
-    <footer>
+    <footer id="page-footer">
       <p>No data leaves your browser.</p>
     </footer>
     <script type="module" src="/src/main.ts"></script>

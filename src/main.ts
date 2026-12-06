@@ -23,6 +23,7 @@ import { init as initTray, render as renderTray } from './ui/tray.js';
 import { init as initControls, render as renderControls } from './ui/controls.js';
 import { init as initHarmonySelect, render as renderHarmonySelect } from './ui/harmony-select.js';
 import { init as initGuidePanel, render as renderGuidePanel } from './ui/guide-panel.js';
+import { init as initTheme } from './ui/theme.js';
 
 // ---------------------------------------------------------------------------
 // Initial state
@@ -77,8 +78,7 @@ analyzeWorker.onmessage = (event: MessageEvent) => {
   state.colors = [...autoColors, ...manualColors];
   state.analysis = result;
 
-  onStateChange(state);
-};
+  onStateChange(state);};
 
 analyzeWorker.onerror = (err: ErrorEvent) => {
   setAnalyzing(false);
@@ -97,6 +97,56 @@ function runAnalysis(imageData: ImageData): void {
 }
 
 // ---------------------------------------------------------------------------
+// Card state management (Requirements 12.6, 12.7)
+// ---------------------------------------------------------------------------
+
+/**
+ * Reflects the current app state onto the five step-card sections:
+ *   Cards 1–2: always enabled
+ *   Cards 3–4: locked when fewer than 3 colors are picked
+ *   Card 5:    locked when fewer than 3 colors OR no scheme is selected
+ *
+ * "Locked" means aria-disabled="true" on the section plus disabled=true on
+ * every interactive descendant (input, button, select, textarea).
+ */
+function updateCardStates(s: AppState): void {
+  const trayReady = s.colors.length >= 3;
+  const guideReady = trayReady && s.scheme !== null;
+
+  const lock = (id: string, locked: boolean): void => {
+    const el = document.getElementById(id);
+    if (!el) return;
+
+    if (locked) {
+      el.setAttribute('aria-disabled', 'true');
+    } else {
+      el.removeAttribute('aria-disabled');
+    }
+
+    // Propagate disabled to interactive children so keyboard/AT can't reach them.
+    const interactives = el.querySelectorAll<HTMLElement>('input, button, select, textarea');
+    interactives.forEach(child => {
+      if (locked) {
+        (child as HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement).disabled = true;
+      } else {
+        (child as HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement).disabled = false;
+      }
+    });
+  };
+
+  // Cards 1 and 2 are always enabled.
+  lock('upload-section', false);
+  lock('tray-section', false);
+
+  // Cards 3 and 4 require at least 3 colors.
+  lock('harmony-section', !trayReady);
+  lock('adjustments-section', !trayReady);
+
+  // Card 5 requires colors + scheme.
+  lock('guide-section', !guideReady);
+}
+
+// ---------------------------------------------------------------------------
 // State change handler — called by UI modules when state mutates.
 // ---------------------------------------------------------------------------
 
@@ -106,6 +156,7 @@ function onStateChange(next: AppState): void {
   renderHarmonySelect(state);
   renderControls(state);
   renderGuidePanel(state);
+  updateCardStates(state);
 }
 
 // ---------------------------------------------------------------------------
@@ -156,6 +207,12 @@ function setAnalyzing(active: boolean): void {
   const uploadSection = document.getElementById('upload-section');
   if (!uploadSection) return;
 
+  // Toggle .analyzing on the canvas frame so CSS dims it (opacity 0.6, cursor wait).
+  const canvasFrame = uploadSection.querySelector<HTMLElement>('.canvas-frame');
+  if (canvasFrame) {
+    canvasFrame.classList.toggle('analyzing', active);
+  }
+
   if (active) {
     uploadSection.classList.add('analyzing');
     // Disable the method select while analysis runs.
@@ -199,6 +256,13 @@ function clearExtractionError(): void {
 // ---------------------------------------------------------------------------
 
 function bootstrap(): void {
+  // Apply saved theme before first paint (inline script in index.html handles
+  // the very first render; here we just wire up the toggle button).
+  const themeBtn = document.getElementById('theme-toggle') as HTMLButtonElement | null;
+  if (themeBtn) {
+    initTheme(themeBtn);
+  }
+
   const uploadSection = document.getElementById('upload-section');
   if (uploadSection) {
     renderUpload(uploadSection);
@@ -242,6 +306,9 @@ function bootstrap(): void {
   if (guideSection) {
     initGuidePanel(guideSection, state);
   }
+
+  // Set initial card lock states (cards 3-5 start locked; no colors yet).
+  updateCardStates(state);
 }
 
 // ---------------------------------------------------------------------------
