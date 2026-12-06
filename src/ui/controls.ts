@@ -2,10 +2,13 @@
  * controls.ts — method selector (histogram / kmeans), plus Strength / Softness
  * sliders and Tonal correction checkbox.
  *
- * Task 11 implements the method <select> and the onChange callback that
- * triggers re-analysis. The adjustment controls (Strength, Softness, Tonal
- * correction) are stubbed here and will be fully styled in Milestone 4 task 20
- * / task 32.
+ * Implements:
+ *   - Method <select> for histogram / kmeans (from task 11)
+ *   - Strength <input type="range" min="0" max="100"> with live value display
+ *   - Softness <input type="range" min="0" max="100"> with live value display
+ *   - Tonal Correction <input type="checkbox"> defaulting to unchecked
+ *   - Display updates (value labels) are immediate on "input"
+ *   - Pipeline recompute is debounced ≤100 ms via onStateChange → guide-panel.ts
  *
  * Requirements: 5.6, 2.4, 3.1, 11.1, 11.2, 11.3, 11.4
  */
@@ -33,7 +36,9 @@ let _onMethodChange: ((method: 'histogram' | 'kmeans') => void) | null = null;
  * @param container       Host element to render into.
  * @param state           Current app state.
  * @param onStateChange   Called with the updated state on any control change.
- * @param onMethodChange  Called when the auto-extraction method select changes;
+ *                        guide-panel.ts debounces the expensive pipeline
+ *                        recompute to ≤100 ms (Requirement 11.4).
+ * @param onMethodChange  Called when the auto-extraction method changes;
  *                        main.ts uses this to re-post to the Worker.
  */
 export function init(
@@ -92,7 +97,6 @@ function ensureSection(state: AppState): void {
 
     select.appendChild(optHistogram);
     select.appendChild(optKmeans);
-
     select.addEventListener('change', handleMethodChange);
 
     methodRow.appendChild(methodLabel);
@@ -100,10 +104,11 @@ function ensureSection(state: AppState): void {
     _container.appendChild(methodRow);
   }
 
-  // ---- Strength slider -----------------------------------------------------
+  // ---- Strength slider (Requirement 11.1) ----------------------------------
   if (!_container.querySelector('#strength-slider')) {
     _container.appendChild(buildRangeRow({
       id: 'strength-slider',
+      outputId: 'strength-value',
       label: 'Strength',
       min: 0,
       max: 100,
@@ -112,10 +117,11 @@ function ensureSection(state: AppState): void {
     }));
   }
 
-  // ---- Softness slider -----------------------------------------------------
+  // ---- Softness slider (Requirement 11.2) ----------------------------------
   if (!_container.querySelector('#softness-slider')) {
     _container.appendChild(buildRangeRow({
       id: 'softness-slider',
+      outputId: 'softness-value',
       label: 'Softness',
       min: 0,
       max: 100,
@@ -124,20 +130,25 @@ function ensureSection(state: AppState): void {
     }));
   }
 
-  // ---- Tonal correction checkbox ------------------------------------------
+  // ---- Tonal correction checkbox (Requirement 11.3) -----------------------
   if (!_container.querySelector('#tonal-correction')) {
-    const checkRow = document.createElement('label');
-    checkRow.className = 'control-checkbox';
+    const checkRow = document.createElement('div');
+    checkRow.className = 'control-row control-row--checkbox';
+
+    const checkLabel = document.createElement('label');
+    checkLabel.className = 'control-checkbox-label';
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.id = 'tonal-correction';
-    checkbox.checked = state.tonalCorrection;
+    // Default to unchecked per Requirement 11.3.
+    checkbox.checked = false;
 
     checkbox.addEventListener('change', handleTonalChange);
 
-    checkRow.appendChild(checkbox);
-    checkRow.appendChild(document.createTextNode(' Tonal correction'));
+    checkLabel.appendChild(checkbox);
+    checkLabel.appendChild(document.createTextNode(' Tonal correction'));
+    checkRow.appendChild(checkLabel);
     _container.appendChild(checkRow);
   }
 }
@@ -152,11 +163,15 @@ function syncValues(state: AppState): void {
   const select = _container.querySelector<HTMLSelectElement>('#method-select');
   if (select) select.value = state.colorMethod;
 
-  const strength = _container.querySelector<HTMLInputElement>('#strength-slider');
-  if (strength) strength.value = String(state.strength);
+  const strengthSlider = _container.querySelector<HTMLInputElement>('#strength-slider');
+  const strengthOutput = _container.querySelector<HTMLOutputElement | HTMLSpanElement>('#strength-value');
+  if (strengthSlider) strengthSlider.value = String(state.strength);
+  if (strengthOutput) strengthOutput.textContent = String(state.strength);
 
-  const softness = _container.querySelector<HTMLInputElement>('#softness-slider');
-  if (softness) softness.value = String(state.softness);
+  const softnessSlider = _container.querySelector<HTMLInputElement>('#softness-slider');
+  const softnessOutput = _container.querySelector<HTMLOutputElement | HTMLSpanElement>('#softness-value');
+  if (softnessSlider) softnessSlider.value = String(state.softness);
+  if (softnessOutput) softnessOutput.textContent = String(state.softness);
 
   const tonal = _container.querySelector<HTMLInputElement>('#tonal-correction');
   if (tonal) tonal.checked = state.tonalCorrection;
@@ -168,6 +183,7 @@ function syncValues(state: AppState): void {
 
 interface RangeRowOptions {
   id: string;
+  outputId: string;
   label: string;
   min: number;
   max: number;
@@ -175,6 +191,17 @@ interface RangeRowOptions {
   onChange: (value: number) => void;
 }
 
+/**
+ * Build a labeled range-input row with an inline value display.
+ *
+ * Layout:
+ *   [label]  [------range------]  [value]
+ *
+ * Display updates (the numeric value) happen immediately on the "input" event
+ * so the user sees live feedback. State propagation (and the downstream
+ * pipeline recompute) is also triggered on "input" — guide-panel.ts debounces
+ * the expensive pipeline work to ≤100 ms (Requirement 11.4).
+ */
 function buildRangeRow(opts: RangeRowOptions): HTMLDivElement {
   const row = document.createElement('div');
   row.className = 'control-row';
@@ -191,10 +218,25 @@ function buildRangeRow(opts: RangeRowOptions): HTMLDivElement {
   input.max = String(opts.max);
   input.value = String(opts.value);
 
-  input.addEventListener('input', () => opts.onChange(Number(input.value)));
+  // <output> semantically represents a computed result; appropriate here.
+  const output = document.createElement('output');
+  output.id = opts.outputId;
+  output.className = 'control-value';
+  output.htmlFor = opts.id;
+  output.textContent = String(opts.value);
+
+  input.addEventListener('input', () => {
+    const numeric = Number(input.value);
+    // Immediate display update — no debounce (Requirement 11.4 prose:
+    // "Display updates should be immediate").
+    output.textContent = String(numeric);
+    // Propagate to state; guide-panel.ts debounces the pipeline recompute.
+    opts.onChange(numeric);
+  });
 
   row.appendChild(label);
   row.appendChild(input);
+  row.appendChild(output);
   return row;
 }
 

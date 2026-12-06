@@ -1,9 +1,19 @@
 /**
  * main.ts — Gamut Grade entry point.
  *
- * Holds the single app state object and wires together UI modules.
- * Task 11 adds the Web Worker dispatch, method-change handling, and
- * color merging (auto-extracted colors replaced, manual ones preserved).
+ * Holds the single app state object and wires together all UI modules.
+ * The full pipeline — assignZones → applyHarmony → mapToDtGrade →
+ * buildGuide — runs inside guide-panel.ts, debounced to ~100 ms, and is
+ * triggered every time onStateChange is called (Requirements 10.1, 11.4).
+ *
+ * State representation invariant (Requirement 15.5): all colors travel as
+ * { r, g, b } or { h, s, l } throughout; DtZoneValues / DtGrade are
+ * produced only inside darktableMap.ts and consumed only by guide.ts and
+ * guide-panel.ts.
+ *
+ * Task 11 added Web Worker dispatch, method-change handling, and color
+ * merging (auto-extracted colors replaced, manual ones preserved).
+ * Task 21 completes the full pipeline wiring.
  */
 
 import type { AppState, PickedColor, AnalysisResult } from './types.js';
