@@ -18,8 +18,18 @@
 
 import type { AppState, PickedColor, AnalysisResult } from './types.js';
 import { init as initUpload, render as renderUpload } from './ui/upload.js';
-import { init as initCanvasPicker, clearIndicator } from './ui/canvas-picker.js';
-import { init as initTray, render as renderTray } from './ui/tray.js';
+import {
+  init as initCanvasPicker,
+  clearIndicator,
+  syncPickIndicators,
+} from './ui/canvas-picker.js';
+import {
+  init as initTray,
+  render as renderTray,
+  setLoading as setTrayLoading,
+  setImageLoaded as setTrayImageLoaded,
+  showTrayFullNotice,
+} from './ui/tray.js';
 import { init as initControls, render as renderControls } from './ui/controls.js';
 import { init as initHarmonySelect, render as renderHarmonySelect } from './ui/harmony-select.js';
 import { init as initGuidePanel, render as renderGuidePanel } from './ui/guide-panel.js';
@@ -151,6 +161,9 @@ function updateCardStates(s: AppState): void {
 // ---------------------------------------------------------------------------
 
 function onStateChange(next: AppState): void {
+  // Rebuild rings from the manual colors remaining after every tray update.
+  syncPickIndicators(next.colors);
+
   Object.assign(state, next);
   renderTray(state);
   renderHarmonySelect(state);
@@ -166,6 +179,7 @@ function onStateChange(next: AppState): void {
 function onAnalysisImage(data: ImageData | null): void {
   // Clear manual pick rings whenever a new image is loaded.
   clearIndicator();
+  setTrayImageLoaded(data !== null);
 
   if (data === null) {
     lastAnalysisImageData = null;
@@ -204,6 +218,8 @@ function onManualPick(color: PickedColor): void {
 
 /** Add/remove an analyzing indicator on the upload section. */
 function setAnalyzing(active: boolean): void {
+  setTrayLoading(active);
+
   const uploadSection = document.getElementById('upload-section');
   if (!uploadSection) return;
 
@@ -277,6 +293,7 @@ function bootstrap(): void {
       canvas,
       () => state.colors,
       onManualPick,
+      showTrayFullNotice,
     );
   }
 

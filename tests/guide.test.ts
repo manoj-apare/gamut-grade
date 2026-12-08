@@ -160,20 +160,26 @@ describe('Section 1 — Before you start', () => {
     expect(s.plain).toMatch(/\d+°/);
   });
 
+  it('renders three zone swatches and the scheme details', () => {
+    const sections = buildGuide(makeGrade(), makeContext(), makeZoneColors(), DEFAULT_SCHEME);
+    const s = sections[0];
+    expect(s.body).toContain('<div class="zone-swatches">');
+    expect(s.body.match(/<span class="zone-swatch-item">/g)).toHaveLength(3);
+    expect(s.body).toContain('<p class="zone-scheme">Analogous — ideal hues:');
+  });
+
   it('no uncalibrated notice when isCalibrated=true', () => {
     const sections = buildGuide(makeGrade(), makeContext({ isCalibrated: true }), makeZoneColors(), DEFAULT_SCHEME);
     const s = sections[0];
     expect(s.plain).not.toContain('⚠');
-    expect(s.body).not.toContain('uncalibrated');
+    expect(s.body).not.toContain('notice--warn');
   });
 
   it('shows uncalibrated notice when isCalibrated=false', () => {
     const sections = buildGuide(makeGrade(), makeContext({ isCalibrated: false }), makeZoneColors(), DEFAULT_SCHEME);
     const s = sections[0];
-    // notice appears in body (as a class or the text itself)
-    expect(s.body).toContain('uncalibrated');
-    // The notice text itself should appear somewhere in the first section
-    expect(s.body).toContain('⚠');
+    expect(s.body).toContain('<aside class="notice notice--warn" role="note">');
+    expect(s.body).toContain('⚠ Hue and chroma values are approximate — calibration not yet complete.');
   });
 });
 
@@ -209,9 +215,9 @@ describe('Section 2 — Masks tab', () => {
     const sections = buildGuide(grade, makeContext(), makeZoneColors(), DEFAULT_SCHEME);
     const s = sections[1];
     // After clamping: greyFulcrum → 100, shadowsFalloff → 0, highlightsFalloff → 50
-    expect(s.plain).toContain('100');
-    expect(s.plain).toContain('0');
-    expect(s.plain).toContain('50');
+    expect(s.plain).toContain('100 %');
+    expect(s.plain).toContain('Shadows fall-off: 0 %');
+    expect(s.plain).toContain('50 %');
   });
 });
 
@@ -237,6 +243,28 @@ describe('Section 3 — 4 ways tab', () => {
     expect(s.plain).toContain('luminance');
   });
 
+  it('renders each zone as an h4 with a field-value list', () => {
+    const sections = buildGuide(makeGrade(), makeContext(), makeZoneColors(), DEFAULT_SCHEME);
+    const s = sections[2];
+    expect(s.body).toContain('<h4>Shadows lift</h4>');
+    expect(s.body).toContain('<h4>Power</h4>');
+    expect(s.body).toContain('<h4>Highlights gain</h4>');
+    expect(s.body.match(/<dl class="value-list">/g)).toHaveLength(3);
+    expect(s.body).toContain('<dt>Hue</dt><dd>−30°</dd>');
+    expect(s.body).toContain('<dt>Chroma</dt><dd>5 %</dd>');
+    expect(s.body).toContain('<dt>Luminance</dt><dd>0 %</dd>');
+  });
+
+  it('orders zones as shadows, highlights, then power in HTML and plain text', () => {
+    const sections = buildGuide(makeGrade(), makeContext(), makeZoneColors(), DEFAULT_SCHEME);
+    const s = sections[2];
+
+    expect(s.body.indexOf('<h4>Shadows lift</h4>')).toBeLessThan(s.body.indexOf('<h4>Highlights gain</h4>'));
+    expect(s.body.indexOf('<h4>Highlights gain</h4>')).toBeLessThan(s.body.indexOf('<h4>Power</h4>'));
+    expect(s.plain.indexOf('Shadows lift:')).toBeLessThan(s.plain.indexOf('Highlights gain:'));
+    expect(s.plain.indexOf('Highlights gain:')).toBeLessThan(s.plain.indexOf('Power (midtones):'));
+  });
+
   it('contains midtone-bleed caveat', () => {
     const sections = buildGuide(makeGrade(), makeContext(), makeZoneColors(), DEFAULT_SCHEME);
     const s = sections[2];
@@ -255,6 +283,7 @@ describe('Section 3 — 4 ways tab', () => {
     const sections = buildGuide(makeGrade(), makeContext({ skinBandWarning: true }), makeZoneColors(), DEFAULT_SCHEME);
     const s = sections[2];
     expect(s.plain.toLowerCase()).toContain('skin');
+    expect(s.body).toContain('<p class="notice">⚠');
   });
 
   it('zone hue values are integers within DT_RANGES.hue', () => {
@@ -267,9 +296,9 @@ describe('Section 3 — 4 ways tab', () => {
     });
     const sections = buildGuide(grade, makeContext(), makeZoneColors(), DEFAULT_SCHEME);
     const s = sections[2];
-    // Boundary values should appear as integers
-    expect(s.plain).toContain('-180');
-    expect(s.plain).toContain('180');
+    // Boundary values should appear as integers with units and Unicode minus.
+    expect(s.plain).toContain('−180°');
+    expect(s.plain).toContain('180°');
   });
 
   it('never emits out-of-range hue values', () => {
@@ -287,7 +316,7 @@ describe('Section 3 — 4 ways tab', () => {
     expect(s.plain).not.toContain('999');
   });
 
-  it('never emits out-of-range chroma values', () => {
+  it('clamps chroma to each zone-specific maximum', () => {
     const grade = makeGrade({
       zones: {
         shadows:    { hue: 0, chroma: 999, luminance: 0 },
@@ -298,8 +327,9 @@ describe('Section 3 — 4 ways tab', () => {
     const sections = buildGuide(grade, makeContext(), makeZoneColors(), DEFAULT_SCHEME);
     const s = sections[2];
     expect(s.plain).not.toContain('999');
-    // Should contain clamped max = 25
-    expect(s.plain).toContain('25');
+    expect(s.plain).toContain('Shadows lift: hue 0°, chroma 50 %');
+    expect(s.plain).toContain('Power (midtones): hue 0°, chroma 10 %');
+    expect(s.plain).toContain('Highlights gain: hue 0°, chroma 20 %');
   });
 });
 
@@ -315,11 +345,11 @@ describe('Section 4 — Opacity', () => {
     expect(s.plain).toContain('80');
   });
 
-  it('opacity 0 is shown as 0', () => {
+  it('opacity 0 includes its percent unit', () => {
     const grade = makeGrade({ opacityPct: 0 });
     const sections = buildGuide(grade, makeContext(), makeZoneColors(), DEFAULT_SCHEME);
     const s = sections[3];
-    expect(s.plain).toContain('0');
+    expect(s.plain).toContain('Module opacity: 0 %');
   });
 
   it('opacity is clamped to DT_RANGES.opacity', () => {

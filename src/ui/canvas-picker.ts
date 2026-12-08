@@ -5,11 +5,11 @@
  *   1. Maps the CSS pointer coordinate to the canvas's intrinsic pixel space.
  *   2. Samples a 5×5 neighborhood (clamped at edges) and averages the RGB.
  *   3. Creates a PickedColor with source "manual" and calls onPick.
- *   4. Draws a crosshair ring at the sample point on a persistent overlay canvas.
+ *   4. Draws a two-circle pick ring on a persistent overlay canvas.
  *
  * Guards:
- *   - If the tray already holds 5 colors the pick is rejected and a brief
- *     inline notice is shown instead.
+ *   - If the tray already holds 5 colors the pick is rejected and the caller
+ *     is asked to show the tray's brief inline notice instead.
  *
  * DOM access is confined to this module; pure color math delegates to
  * colorMath.ts.
@@ -28,18 +28,11 @@ let _canvas: HTMLCanvasElement | null = null;
 /** Overlay canvas drawn on top of the display canvas for pick rings. */
 let _overlay: HTMLCanvasElement | null = null;
 
-/** Element used to show the tray-full inline notice. */
-let _noticeEl: HTMLElement | null = null;
-
-/** Timer id for auto-hiding the tray-full notice. */
-let _noticeTimer: ReturnType<typeof setTimeout> | null = null;
-
-/** Coordinates (in CSS pixels, relative to overlay) of each manual pick. */
+/** Intrinsic image-canvas coordinates of each manual pick. */
 interface PickCoord {
   id: string;
-  cssX: number;
-  cssY: number;
-  hex: string;
+  x: number;
+  y: number;
 }
 let _pickCoords: PickCoord[] = [];
 
@@ -48,6 +41,9 @@ let _getColors: (() => PickedColor[]) | null = null;
 
 /** Callback invoked when a valid pick is made. */
 let _onPick: ((color: PickedColor) => void) | null = null;
+
+/** Callback invoked when a pick is rejected because the tray is full. */
+let _onTrayFull: (() => void) | null = null;
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -59,23 +55,24 @@ let _onPick: ((color: PickedColor) => void) | null = null;
  * @param canvas     The display canvas rendered by upload.ts.
  * @param getColors  Returns the current Color_Tray contents (live reference).
  * @param onPick     Called with the new PickedColor when a valid pick is made.
+ * @param onTrayFull Called when a pick is rejected at the five-color limit.
  */
 export function init(
   canvas: HTMLCanvasElement,
   getColors: () => PickedColor[],
   onPick: (color: PickedColor) => void,
+  onTrayFull: () => void,
 ): void {
   _canvas = canvas;
   _getColors = getColors;
   _onPick = onPick;
+  _onTrayFull = onTrayFull;
 
   // Create or locate the overlay canvas.
   _overlay = ensureOverlay(canvas);
 
-  // Create or locate the tray-full notice element.
-  _noticeEl = ensureNotice(canvas);
-
   canvas.addEventListener('pointerdown', handlePointerDown);
+  window.addEventListener('resize', handleWindowResize);
 }
 
 /**
@@ -97,9 +94,27 @@ export function removePickCoord(id: string): void {
   redrawOverlay();
 }
 
+/**
+ * Reconcile rings with the tray after an add, remove, or auto-extraction.
+ * Only manual colors can have rings; stale coordinates are discarded.
+ */
+export function syncPickIndicators(colors: PickedColor[]): void {
+  const manualIds = new Set(
+    colors.filter(color => color.source === 'manual').map(color => color.id),
+  );
+  _pickCoords = _pickCoords.filter(pick => manualIds.has(pick.id));
+  redrawOverlay(colors);
+}
+
 // ---------------------------------------------------------------------------
 // Event handler
 // ---------------------------------------------------------------------------
+
+function handleWindowResize(): void {
+  // redrawOverlay() remaps intrinsic picks through the current CSS/intrinsic
+  // ratio, so rings stay anchored to the same image pixels after a resize.
+  redrawOverlay();
+}
 
 function handlePointerDown(event: PointerEvent): void {
   if (!_canvas || !_getColors || !_onPick) return;
@@ -107,14 +122,17 @@ function handlePointerDown(event: PointerEvent): void {
   // Guard: reject pick when tray is full.
   const colors = _getColors();
   if (colors.length >= 5) {
-    showNotice('5 colors maximum — remove one to pick another.');
+    _onTrayFull?.();
     return;
   }
 
   // Map CSS coordinates → intrinsic canvas coordinates.
   const { x: cssX, y: cssY } = canvasRelativeCoords(event, _canvas);
-  const scaleX = _canvas.width / _canvas.clientWidth;
-  const scaleY = _canvas.height / _canvas.clientHeight;
+  const rect = _canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  const scaleX = _canvas.width / rect.width;
+  const scaleY = _canvas.height / rect.height;
   const intrinsicX = cssX * scaleX;
   const intrinsicY = cssY * scaleY;
 
@@ -132,9 +150,9 @@ function handlePointerDown(event: PointerEvent): void {
     hsl,
   };
 
-  // Store the CSS-space coordinate for redrawing rings on resize.
-  _pickCoords.push({ id: color.id, cssX, cssY, hex });
-  redrawOverlay();
+  // Keep the canonical coordinate in image pixels so resizing is lossless.
+  _pickCoords.push({ id: color.id, x: intrinsicX, y: intrinsicY });
+  redrawOverlay([...colors, color]);
 
   _onPick(color);
 }
@@ -210,11 +228,12 @@ function ensureOverlay(canvas: HTMLCanvasElement): HTMLCanvasElement {
   if (!container || !container.classList.contains('canvas-container')) {
     const wrapper = document.createElement('div');
     wrapper.className = 'canvas-container';
-    wrapper.style.cssText = 'position: relative; display: inline-block;';
+    wrapper.style.position = 'relative';
     canvas.parentNode?.insertBefore(wrapper, canvas);
     wrapper.appendChild(canvas);
     container = wrapper;
   }
+  container.style.position = 'relative';
 
   const overlay = document.createElement('canvas');
   overlay.className = 'pick-overlay';
@@ -230,7 +249,6 @@ function ensureOverlay(canvas: HTMLCanvasElement): HTMLCanvasElement {
   // Re-sync whenever the display canvas is resized (e.g. window resize, new
   // image loaded that changes canvas.width/height).
   const resizeObserver = new ResizeObserver(() => {
-    syncOverlaySize(canvas, overlay);
     redrawOverlay();
   });
   resizeObserver.observe(canvas);
@@ -240,20 +258,19 @@ function ensureOverlay(canvas: HTMLCanvasElement): HTMLCanvasElement {
 
 /** Match overlay CSS size to the display canvas's CSS size. */
 function syncOverlaySize(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement): void {
-  // The overlay mirrors the canvas's CSS bounding box, not its intrinsic size.
-  overlay.style.width  = `${canvas.clientWidth}px`;
-  overlay.style.height = `${canvas.clientHeight}px`;
-  // Intrinsic overlay size equals CSS size (1 overlay-px = 1 CSS-px for crisp rings).
-  overlay.width  = canvas.clientWidth  || canvas.width;
-  overlay.height = canvas.clientHeight || canvas.height;
+  const rect = canvas.getBoundingClientRect();
+  const cssWidth = rect.width || canvas.clientWidth;
+  const cssHeight = rect.height || canvas.clientHeight;
+
+  overlay.style.width = `${cssWidth}px`;
+  overlay.style.height = `${cssHeight}px`;
+  // One overlay unit is approximately one CSS pixel, keeping ring sizes fixed.
+  overlay.width = Math.max(1, Math.round(cssWidth));
+  overlay.height = Math.max(1, Math.round(cssHeight));
 }
 
-/**
- * Redraw all pick-ring indicators on the overlay canvas.
- * Each ring is a filled outer circle in the swatch color plus an inner
- * contrasting stroke so it is visible on any background.
- */
-function redrawOverlay(): void {
+/** Clear the overlay and redraw one ring for each current manual pick. */
+function redrawOverlay(colors: PickedColor[] = _getColors?.() ?? []): void {
   if (!_overlay || !_canvas) return;
 
   syncOverlaySize(_canvas, _overlay);
@@ -263,96 +280,52 @@ function redrawOverlay(): void {
 
   ctx.clearRect(0, 0, _overlay.width, _overlay.height);
 
+  const rect = _canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0 || _canvas.width === 0 || _canvas.height === 0) return;
+
+  const scaleX = _canvas.width / rect.width;
+  const scaleY = _canvas.height / rect.height;
+  const overlayScaleX = _overlay.width / rect.width;
+  const overlayScaleY = _overlay.height / rect.height;
+  const manualColors = new Map(
+    colors
+      .filter(color => color.source === 'manual')
+      .map(color => [color.id, color] as const),
+  );
+  const accent = getComputedStyle(document.documentElement)
+    .getPropertyValue('--accent').trim() || '#fff';
+
   for (const pick of _pickCoords) {
-    drawPickRing(ctx, pick.cssX, pick.cssY, pick.hex);
+    const color = manualColors.get(pick.id);
+    if (!color) continue;
+
+    // Convert the stored image coordinate back through the current
+    // CSS-to-intrinsic ratio, then into the overlay's rounded pixel grid.
+    const x = (pick.x / scaleX) * overlayScaleX;
+    const y = (pick.y / scaleY) * overlayScaleY;
+    drawPickRing(ctx, x, y, color.hex, accent);
   }
 }
 
-/**
- * Draw a crosshair ring at (x, y) in CSS-pixel space.
- *
- * Visual design:
- *   - Outer ring: 2 px stroke in the picked color (hex).
- *   - Inner ring: 1 px stroke in white to ensure contrast on dark areas.
- *   - Crosshair: two short tick lines (3 px each side) aligned to the center.
- */
+/** Draw the two-circle pick indicator in CSS-pixel-sized overlay units. */
 function drawPickRing(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   hex: string,
+  accent: string,
 ): void {
-  const OUTER_R = 10;
-  const INNER_R = 7;
-  const TICK    = 4;   // half-length of the crosshair ticks
-
-  // Outer ring in the swatch color.
   ctx.beginPath();
-  ctx.arc(x, y, OUTER_R, 0, Math.PI * 2);
+  ctx.arc(x, y, 10, 0, Math.PI * 2);
   ctx.strokeStyle = hex;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Inner white ring for contrast.
   ctx.beginPath();
-  ctx.arc(x, y, INNER_R, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // Crosshair ticks.
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.arc(x, y, 8, 0, Math.PI * 2);
+  ctx.strokeStyle = accent;
   ctx.lineWidth = 1;
-
-  // Horizontal tick.
-  ctx.beginPath();
-  ctx.moveTo(x - TICK, y);
-  ctx.lineTo(x + TICK, y);
   ctx.stroke();
-
-  // Vertical tick.
-  ctx.beginPath();
-  ctx.moveTo(x, y - TICK);
-  ctx.lineTo(x, y + TICK);
-  ctx.stroke();
-}
-
-// ---------------------------------------------------------------------------
-// Tray-full notice
-// ---------------------------------------------------------------------------
-
-/**
- * Find or create a paragraph element that sits below the canvas container
- * and displays short-lived notices (e.g. tray full).
- */
-function ensureNotice(canvas: HTMLCanvasElement): HTMLElement {
-  const container = canvas.parentElement ?? document.body;
-
-  let notice = container.parentElement?.querySelector<HTMLElement>('.picker-notice');
-  if (!notice) {
-    notice = document.createElement('p');
-    notice.className = 'picker-notice';
-    notice.setAttribute('aria-live', 'polite');
-    notice.style.display = 'none';
-    // Insert after the container element.
-    const ref = container.parentElement ?? document.body;
-    ref.appendChild(notice);
-  }
-  return notice;
-}
-
-/** Show a notice for 3 seconds then hide it. */
-function showNotice(message: string): void {
-  if (!_noticeEl) return;
-
-  _noticeEl.textContent = message;
-  _noticeEl.style.display = '';
-
-  if (_noticeTimer !== null) clearTimeout(_noticeTimer);
-  _noticeTimer = setTimeout(() => {
-    if (_noticeEl) _noticeEl.style.display = 'none';
-    _noticeTimer = null;
-  }, 3000);
 }
 
 // ---------------------------------------------------------------------------

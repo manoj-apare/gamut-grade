@@ -12,6 +12,7 @@
 
 import type { AppState, HarmonyScheme } from '../types.js';
 import { bestMatchScheme } from '../lib/harmony.js';
+import { HARMONY_TEMPLATES } from '../lib/constants.js';
 
 // ---------------------------------------------------------------------------
 // Scheme metadata
@@ -32,6 +33,9 @@ const SCHEME_OPTIONS: { value: HarmonyScheme; label: string }[] = [
 let _container: HTMLElement | null = null;
 let _state: AppState | null = null;
 let _onStateChange: ((state: AppState) => void) | null = null;
+
+/** A user's explicit choice, preserved instead of being overwritten by a suggestion. */
+let _manualScheme: HarmonyScheme | null = null;
 
 /** The <fieldset> element housing the radio group. */
 let _fieldset: HTMLFieldSetElement | null = null;
@@ -72,19 +76,28 @@ export function render(state: AppState): void {
 
   if (state.colors.length < 3) {
     // Not enough colors yet — clear selection, hide no-match hint.
+    _manualScheme = null;
+    state.scheme = null;
+    _state = { ...state, scheme: null };
     uncheckAll();
     setNoMatch(false);
     return;
   }
 
-  // Enough colors — run best-match and pre-select if scheme not already set
-  // by a manual pick (manual picks go through handleChange, so state.scheme
-  // is already correct; we only override when it is null or was auto-set).
   const match = bestMatchScheme(state.colors);
+  setNoMatch(match === null);
 
+  // A manual choice remains selected even when there is no strong match.
+  if (_manualScheme) {
+    setChecked(_manualScheme);
+    state.scheme = _manualScheme;
+    _state = { ...state, scheme: _manualScheme };
+    return;
+  }
+
+  // Otherwise pre-select the best-fitting scheme, if one exists.
   if (match) {
     setChecked(match.scheme);
-    setNoMatch(false);
     // Update state.scheme without triggering onStateChange — this is a
     // derived update, not a user action.
     _state = { ...state, scheme: match.scheme };
@@ -94,7 +107,6 @@ export function render(state: AppState): void {
     state.scheme = match.scheme;
   } else {
     uncheckAll();
-    setNoMatch(true);
     _state = { ...state, scheme: null };
     state.scheme = null;
   }
@@ -108,7 +120,7 @@ function ensureFieldset(): void {
   if (!_container) return;
   if (_container.querySelector('fieldset.harmony-fieldset')) {
     _fieldset  = _container.querySelector('fieldset.harmony-fieldset');
-    _noMatchEl = _container.querySelector('p.harmony-no-match');
+    _noMatchEl = _container.querySelector('p.notice');
     return;
   }
 
@@ -120,16 +132,20 @@ function ensureFieldset(): void {
   legend.textContent = 'Harmony scheme';
   fieldset.appendChild(legend);
 
+  const options = document.createElement('div');
+  options.className = 'harmony-options';
+
   for (const { value, label } of SCHEME_OPTIONS) {
-    fieldset.appendChild(buildRadioLabel(value, label));
+    options.appendChild(buildRadioLabel(value, label));
   }
+  fieldset.appendChild(options);
 
   // "No strong match" indicator
   const noMatch = document.createElement('p');
-  noMatch.className = 'harmony-no-match';
+  noMatch.className = 'notice';
   noMatch.setAttribute('role', 'status');
+  noMatch.hidden = true;
   noMatch.textContent = 'No strong match — select a scheme manually.';
-  noMatch.style.display = 'none';
 
   _container.appendChild(fieldset);
   _container.appendChild(noMatch);
@@ -147,12 +163,56 @@ function buildRadioLabel(value: HarmonyScheme, label: string): HTMLLabelElement 
   radio.name  = 'harmony-scheme';
   radio.value = value;
 
+  const thumb = document.createElement('img');
+  thumb.className = 'harmony-thumb';
+  thumb.width = 40;
+  thumb.height = 40;
+  thumb.alt = `${label} hue wheel`;
+  thumb.src = buildThumbnail(value);
+
+  const text = document.createElement('span');
+  text.textContent = label;
+
   radio.addEventListener('change', handleChange);
 
   lbl.appendChild(radio);
-  lbl.appendChild(document.createTextNode(label));
+  lbl.appendChild(thumb);
+  lbl.appendChild(text);
 
   return lbl;
+}
+
+/**
+ * Temporary 40×40 SVG hue wheel. Final artwork can replace these data URIs
+ * with Vite imports from src/images/{scheme}.png.
+ */
+function buildThumbnail(scheme: HarmonyScheme): string {
+  const segmentCount = 36;
+  const radius = 15;
+  const center = 20;
+
+  const point = (angleDeg: number): { x: number; y: number } => {
+    const angle = (angleDeg - 90) * Math.PI / 180;
+    return {
+      x: center + radius * Math.cos(angle),
+      y: center + radius * Math.sin(angle),
+    };
+  };
+
+  const ring = Array.from({ length: segmentCount }, (_, index) => {
+    const hue = index * 360 / segmentCount;
+    const start = point(hue);
+    const end = point(hue + 360 / segmentCount + 0.5);
+    return `<line x1="${start.x.toFixed(2)}" y1="${start.y.toFixed(2)}" x2="${end.x.toFixed(2)}" y2="${end.y.toFixed(2)}" stroke="hsl(${hue} 80% 55%)" stroke-width="4" />`;
+  }).join('');
+
+  const dots = HARMONY_TEMPLATES[scheme].map(offset => {
+    const { x, y } = point(offset);
+    return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="2.5" fill="#fff" stroke="#111" stroke-width="1" />`;
+  }).join('');
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">${ring}${dots}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -164,8 +224,7 @@ function handleChange(event: Event): void {
 
   const radio = event.target as HTMLInputElement;
   const scheme = radio.value as HarmonyScheme;
-
-  setNoMatch(false);
+  _manualScheme = scheme;
 
   const updated: AppState = { ..._state, scheme };
   _state = updated;
@@ -192,5 +251,5 @@ function uncheckAll(): void {
 
 function setNoMatch(visible: boolean): void {
   if (!_noMatchEl) return;
-  _noMatchEl.style.display = visible ? '' : 'none';
+  _noMatchEl.hidden = !visible;
 }

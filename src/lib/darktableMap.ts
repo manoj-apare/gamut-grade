@@ -118,16 +118,19 @@ export function hslHueToDtHue(hslHue: number): number {
 // ---------------------------------------------------------------------------
 
 /**
- * Map an HSL saturation (0–100) to darktable chroma (0–DT_CHROMA_MAX)
- * using DT_CHROMA_CURVE with linear interpolation.
+ * Map HSL saturation (0–100) through the shared chroma curve, then clamp
+ * to the selected 4 ways control's real range.
  *
- * Result is clamped to [0, DT_RANGES.chroma.max].
+ * The uncalibrated shared curve remains conservative (maximum 25%), so the
+ * shadows-lift control's 50% slider limit does not imply we should emit 50%.
+ * Zone defaults to shadows for backwards compatibility with direct callers.
  *
  * TODO(calibration): curve is linear until Phase 0 calibration spike.
  */
-export function dtChroma(hslSaturation: number): number {
+export function dtChroma(hslSaturation: number, zone: Zone = 'shadows'): number {
   const raw = lerpLut(DT_CHROMA_CURVE, hslSaturation);
-  return clamp(raw, 0, Math.min(DT_CHROMA_MAX, DT_RANGES.chroma.max));
+  const range = DT_RANGES.chroma[zone];
+  return clamp(raw, range.min, Math.min(DT_CHROMA_MAX, range.max));
 }
 
 // ---------------------------------------------------------------------------
@@ -243,7 +246,11 @@ export function mapToDtGrade(
     const hsl = zones[zone];
 
     const hue       = clamp(hslHueToDtHue(hsl.h), DT_RANGES.hue.min, DT_RANGES.hue.max);
-    const chroma    = clamp(dtChroma(hsl.s),       DT_RANGES.chroma.min, DT_RANGES.chroma.max);
+    const chroma    = clamp(
+      dtChroma(hsl.s, zone),
+      DT_RANGES.chroma[zone].min,
+      DT_RANGES.chroma[zone].max,
+    );
     const luminance = clamp(dtLuminance(zone, hsl, tonalCorrection), DT_RANGES.luminance.min, DT_RANGES.luminance.max);
 
     dtZones[zone] = { hue, chroma, luminance };

@@ -38,29 +38,35 @@ export type GuideContext = {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/** Clamp value to [min, max] and return as an integer string. */
+/** Clamp value to [min, max] and return an integer with a Unicode minus. */
 function fmtInt(value: number, min: number, max: number): string {
-  return String(Math.round(Math.max(min, Math.min(max, value))));
+  return String(Math.round(Math.max(min, Math.min(max, value)))).replace('-', '−');
+}
+
+/** Format an unclamped degree value, such as an ideal harmony hue. */
+function fmtDegrees(value: number): string {
+  return `${String(Math.round(value)).replace('-', '−')}°`;
 }
 
 /** Format a hue degree value within DT_RANGES.hue. */
 function fmtHue(hue: number): string {
-  return fmtInt(hue, DT_RANGES.hue.min, DT_RANGES.hue.max);
+  return `${fmtInt(hue, DT_RANGES.hue.min, DT_RANGES.hue.max)}°`;
 }
 
-/** Format a chroma % within DT_RANGES.chroma. */
-function fmtChroma(chroma: number): string {
-  return fmtInt(chroma, DT_RANGES.chroma.min, DT_RANGES.chroma.max);
+/** Format a chroma % within the selected 4 ways control's range. */
+function fmtChroma(chroma: number, zone: Zone): string {
+  const range = DT_RANGES.chroma[zone];
+  return `${fmtInt(chroma, range.min, range.max)} %`;
 }
 
 /** Format a luminance % within DT_RANGES.luminance. */
 function fmtLum(lum: number): string {
-  return fmtInt(lum, DT_RANGES.luminance.min, DT_RANGES.luminance.max);
+  return `${fmtInt(lum, DT_RANGES.luminance.min, DT_RANGES.luminance.max)} %`;
 }
 
 /** Format a percentage value within a given range. */
 function fmtPct(value: number, min: number, max: number): string {
-  return fmtInt(value, min, max);
+  return `${fmtInt(value, min, max)} %`;
 }
 
 /** Escape minimal HTML special chars for the body field. */
@@ -69,11 +75,6 @@ function esc(s: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-/** Build a small hex-color swatch span for the body field. */
-function swatchSpan(hex: string, label: string): string {
-  return `<span class="guide-swatch" style="background:${esc(hex)};display:inline-block;width:1em;height:1em;border:1px solid currentColor;vertical-align:middle;" title="${esc(hex)}"></span> ${esc(label)}`;
 }
 
 /** Convert a ZoneColor to a rough hex string for display. */
@@ -117,7 +118,9 @@ function buildUncalibratedNotice(): string {
 }
 
 function buildSection1BeforeYouStart(isCalibrated: boolean): GuideSection {
-  const notice = isCalibrated ? '' : `<p class="guide-notice uncalibrated">${esc(buildUncalibratedNotice())}</p>`;
+  const notice = isCalibrated
+    ? ''
+    : `<aside class="notice notice--warn" role="note">${esc(buildUncalibratedNotice())}</aside>`;
   const noticeText = isCalibrated ? '' : `${buildUncalibratedNotice()}\n\n`;
 
   const bodyLines = [
@@ -153,17 +156,17 @@ function buildSection2MasksTab(grade: DtGrade): GuideSection {
   const body = [
     '<p>In the <strong>masks tab</strong>:</p>',
     '<ul>',
-    `<li><strong>Grey fulcrum:</strong> ${esc(fulcrum)} %</li>`,
-    `<li><strong>Shadows fall-off:</strong> ${esc(shadowsFO)} %</li>`,
-    `<li><strong>Highlights fall-off:</strong> ${esc(highFO)} %</li>`,
+    `<li><strong>Grey fulcrum:</strong> ${esc(fulcrum)}</li>`,
+    `<li><strong>Shadows fall-off:</strong> ${esc(shadowsFO)}</li>`,
+    `<li><strong>Highlights fall-off:</strong> ${esc(highFO)}</li>`,
     '</ul>',
   ].join('\n');
 
   const plain = [
     'Masks tab:',
-    `  Grey fulcrum: ${fulcrum} %`,
-    `  Shadows fall-off: ${shadowsFO} %`,
-    `  Highlights fall-off: ${highFO} %`,
+    `  Grey fulcrum: ${fulcrum}`,
+    `  Shadows fall-off: ${shadowsFO}`,
+    `  Highlights fall-off: ${highFO}`,
   ].join('\n');
 
   return { title: 'Masks tab', body, plain };
@@ -178,53 +181,61 @@ function buildSection3FourWaysTab(
   const rows = [
     {
       label: 'Shadows lift',
+      plainLabel: 'Shadows lift',
+      zoneName: 'shadows',
       zone: shadows,
       caveat: '',
     },
     {
-      label: 'Power (midtones)',
-      zone: mids,
-      caveat:
-        ' <em>Note: Power is not masked — a midtone tint may bleed into shadows and highlights.</em>',
-      caveaPlain:
-        '  (Note: Power is not masked — midtone tint may bleed into shadows/highlights.)',
-    },
-    {
       label: 'Highlights gain',
+      plainLabel: 'Highlights gain',
+      zoneName: 'highlights',
       zone: highlights,
       caveat: '',
+    },
+    {
+      label: 'Power',
+      plainLabel: 'Power (midtones)',
+      zoneName: 'mids',
+      zone: mids,
+      caveat:
+        '<p><em>Note: Power is not masked — a midtone tint may bleed into shadows and highlights.</em></p>',
+      caveatPlain:
+        '  (Note: Power is not masked — midtone tint may bleed into shadows/highlights.)',
     },
   ] as const;
 
   const bodyRows = rows.map((row) => {
     const h = fmtHue(row.zone.hue);
-    const c = fmtChroma(row.zone.chroma);
+    const c = fmtChroma(row.zone.chroma, row.zoneName);
     const l = fmtLum(row.zone.luminance);
-    return (
-      `<li><strong>${esc(row.label)}:</strong> hue ${esc(h)}°, chroma ${esc(c)} %, luminance ${esc(l)} %` +
-      ('caveat' in row ? row.caveat : '') +
-      '</li>'
-    );
+    return [
+      `<h4>${esc(row.label)}</h4>`,
+      '<dl class="value-list">',
+      `<dt>Hue</dt><dd>${esc(h)}</dd>`,
+      `<dt>Chroma</dt><dd>${esc(c)}</dd>`,
+      `<dt>Luminance</dt><dd>${esc(l)}</dd>`,
+      '</dl>',
+      row.caveat,
+    ].join('\n');
   });
 
   const skinLine = skinBandWarning
-    ? '<li class="guide-skin-caution">⚠ One or more zones falls in the skin-tone hue range (~10°–40°). Consider adding a drawn or parametric mask on this module to exclude skin tones from the grade.</li>'
+    ? '<p class="notice">⚠ One or more zones falls in the skin-tone hue range (~10°–40°). Consider adding a drawn or parametric mask on this module to exclude skin tones from the grade.</p>'
     : '';
 
   const body = [
     '<p>In the <strong>4 ways tab</strong>:</p>',
-    '<ul>',
     ...bodyRows,
     skinLine,
-    '</ul>',
   ].join('\n');
 
   const plainRows = rows.map((row) => {
     const h = fmtHue(row.zone.hue);
-    const c = fmtChroma(row.zone.chroma);
+    const c = fmtChroma(row.zone.chroma, row.zoneName);
     const l = fmtLum(row.zone.luminance);
-    const caveatText = 'caveaPlain' in row ? `\n${row.caveaPlain}` : '';
-    return `  ${row.label}: hue ${h}°, chroma ${c} %, luminance ${l} %${caveatText}`;
+    const caveatText = 'caveatPlain' in row ? `\n${row.caveatPlain}` : '';
+    return `  ${row.plainLabel}: hue ${h}, chroma ${c}, luminance ${l}${caveatText}`;
   });
 
   const skinPlain = skinBandWarning
@@ -239,8 +250,8 @@ function buildSection3FourWaysTab(
 function buildSection4Opacity(grade: DtGrade): GuideSection {
   const opacity = fmtPct(grade.opacityPct, DT_RANGES.opacity.min, DT_RANGES.opacity.max);
 
-  const body = `<p>Set <strong>module opacity</strong> to ${esc(opacity)} % (the Strength slider).</p>`;
-  const plain = `Module opacity: ${opacity} %`;
+  const body = `<p>Set <strong>module opacity</strong> to ${esc(opacity)} (the Strength slider).</p>`;
+  const plain = `Module opacity: ${opacity}`;
 
   return { title: 'Opacity', body, plain };
 }
@@ -314,29 +325,34 @@ function buildPreamble(
   scheme: HarmonyScheme,
 ): { body: string; plain: string } {
   const zones: Zone[] = ['shadows', 'mids', 'highlights'];
+  const zoneLabels: Record<Zone, string> = {
+    shadows: 'Shadows',
+    mids: 'Midtones',
+    highlights: 'Highlights',
+  };
 
   // Use shadows hue as the anchor for displaying ideal hues.
   const anchorHue = zoneColors.shadows.h;
   const ideals    = idealHues(scheme, anchorHue);
 
-  // Build zone swatch entries
   const swatchBodyItems = zones.map((zone) => {
-    const zc  = zoneColors[zone];
-    const hex = zoneHex(zc);
-    const name = approximateColorName(zc);
-    return `<li>${swatchSpan(hex, '')}${esc(hex)} — ${esc(zone)} (${esc(name)})</li>`;
+    const hex = zoneHex(zoneColors[zone]);
+    return [
+      '<span class="zone-swatch-item">',
+      `<span class="zone-swatch-color" style="background-color:${esc(hex)}" aria-hidden="true"></span>`,
+      `<span class="visually-hidden">${esc(zoneLabels[zone])}: </span>`,
+      `<span class="zone-swatch-hex">${esc(hex)}</span>`,
+      '</span>',
+    ].join('');
   });
 
-  const idealList = ideals.map((h) => `${Math.round(h)}°`).join(', ');
+  const idealList = ideals.map(fmtDegrees).join(', ');
   const schemeName = formatSchemeName(scheme);
 
   const body = [
     '<div class="guide-preamble">',
-    '<p><strong>Zone colors:</strong></p>',
-    '<ul>',
-    ...swatchBodyItems,
-    '</ul>',
-    `<p><strong>Harmony:</strong> ${esc(schemeName)} — ideal hues: ${esc(idealList)}</p>`,
+    `<div class="zone-swatches">${swatchBodyItems.join('')}</div>`,
+    `<p class="zone-scheme">${esc(schemeName)} — ideal hues: ${esc(idealList)}</p>`,
     '</div>',
   ].join('\n');
 

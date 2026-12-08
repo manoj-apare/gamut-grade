@@ -4,10 +4,10 @@
  * Responsibilities:
  *   - Run the full pipeline (assignZones → applyHarmony → mapToDtGrade →
  *     buildGuide) whenever state changes, debounced to ~100 ms.
- *   - Render GuideSection[] as an ordered HTML list with zone swatches,
- *     harmony ideal hues, uncalibrated notice, and skin-caution notice.
+ *   - Render GuideSection[] as article elements with zone swatches, harmony
+ *     ideal hues, uncalibrated notice, and skin-caution notice.
  *   - Provide a Copy button: writes plain text to navigator.clipboard;
- *     falls back to a hidden <textarea> selection on permission denial.
+ *     falls back to a visible <textarea> selection on permission denial.
  *   - Keep the panel hidden until tray ≥ 3 colors AND a scheme is selected
  *     (Requirements 5.3, 5.4, 10.1).
  *
@@ -26,9 +26,9 @@ import {
   SKIN_CHROMA_MODERATE,
   REFINE_MIN_DELTA_DEG,
   REFINE_MAX_ITEMS,
+  COPY_FEEDBACK_MS,
 } from '../lib/constants.js';
 import { shortestAngle } from '../lib/colorMath.js';
-import { dtChroma } from '../lib/darktableMap.js';
 import { approximateColorName } from '../lib/colorName.js';
 
 // ---------------------------------------------------------------------------
@@ -38,20 +38,25 @@ import { approximateColorName } from '../lib/colorName.js';
 let _container: HTMLElement | null = null;
 let _state: AppState | null = null;
 
-/** The element that holds the rendered guide HTML. */
+/** The element that holds the rendered guide sections. */
 let _guideBody: HTMLElement | null = null;
 
-/** The Copy button. */
+/** The Copy button and its assistive-technology announcement. */
 let _copyBtn: HTMLButtonElement | null = null;
+let _copyAnnouncement: HTMLElement | null = null;
 
 /** Hidden <textarea> for clipboard fallback. */
 let _fallbackTextarea: HTMLTextAreaElement | null = null;
 
+/** Semantic guide footer, shown with the rendered guide. */
+let _guideFooter: HTMLElement | null = null;
+
 /** The last serialized plain text, for the copy button. */
 let _lastPlainText = '';
 
-/** Debounce timer handle. */
+/** Debounce and Copy-feedback timer handles. */
 let _debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let _copyFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Debounce delay in milliseconds (Requirement 10.1). */
 const DEBOUNCE_MS = 100;
@@ -102,7 +107,8 @@ function _renderNow(): void {
   if (state.colors.length < 3 || state.scheme === null) {
     _guideBody.innerHTML = '';
     _lastPlainText = '';
-    _copyBtn.disabled = true;
+    if (_guideFooter) _guideFooter.hidden = true;
+    resetCopyFeedback();
     return;
   }
 
@@ -139,7 +145,8 @@ function _renderNow(): void {
 
   // 6. Serialize for the copy button.
   _lastPlainText = serializeGuide(sections);
-  _copyBtn.disabled = false;
+  resetCopyFeedback();
+  if (_guideFooter) _guideFooter.hidden = false;
 
   // 7. Render HTML.
   _guideBody.innerHTML = renderSections(sections);
@@ -233,23 +240,19 @@ function closestIdealHue(zoneHue: number, scheme: AppState['scheme']): number | 
 // ---------------------------------------------------------------------------
 
 /**
- * Render an array of GuideSections to an HTML string.
- * Sections are rendered as an ordered list; each section is a <li> with
- * a <h3> title and inner HTML from section.body.
+ * Render content GuideSections as articles. The Footer section remains in the
+ * serialized guide, but is rendered separately as a semantic <footer>.
  */
 function renderSections(sections: ReturnType<typeof buildGuide>): string {
-  if (sections.length === 0) return '';
-
-  const items = sections.map((section) => {
-    return (
-      `<li class="guide-section">` +
+  return sections
+    .filter((section) => section.title !== 'Footer')
+    .map((section) => (
+      `<article class="guide-section">` +
       `<h3 class="guide-section-title">${escapeHtml(section.title)}</h3>` +
-      `<div class="guide-section-body">${section.body}</div>` +
-      `</li>`
-    );
-  });
-
-  return `<ol class="guide-sections">${items.join('')}</ol>`;
+      `<div class="guide-body">${section.body}</div>` +
+      `</article>`
+    ))
+    .join('');
 }
 
 /** Minimal HTML escape for text injected into element content. */
@@ -269,43 +272,49 @@ function ensurePanel(): void {
   if (!_container) return;
   if (_guideBody) return; // already built
 
-  // ---- Copy button + fallback textarea ------------------------------------
-  const topBar = document.createElement('div');
-  topBar.className = 'guide-topbar';
+  // ---- Guide sections -----------------------------------------------------
+  const body = document.createElement('div');
+  body.id = 'guide-body';
+  body.className = 'guide-sections';
+  _container.appendChild(body);
+
+  // ---- Copy button, live announcement, and manual fallback ----------------
+  const copyControls = document.createElement('div');
+  copyControls.className = 'guide-copy-controls';
 
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';
   copyBtn.id = 'guide-copy-btn';
-  copyBtn.className = 'guide-copy-btn';
-  copyBtn.textContent = 'Copy';
+  copyBtn.className = 'btn-copy';
+  copyBtn.textContent = 'Copy guide';
   copyBtn.disabled = true;
-  copyBtn.setAttribute('aria-label', 'Copy guide as plain text');
   copyBtn.addEventListener('click', handleCopy);
-  topBar.appendChild(copyBtn);
 
-  // Hidden <textarea> used as clipboard fallback.
+  const announcement = document.createElement('span');
+  announcement.className = 'visually-hidden';
+  announcement.setAttribute('aria-live', 'polite');
+
   const fallback = document.createElement('textarea');
   fallback.className = 'guide-copy-fallback';
-  fallback.setAttribute('aria-hidden', 'true');
-  fallback.setAttribute('tabindex', '-1');
-  fallback.style.position = 'absolute';
-  fallback.style.left = '-9999px';
-  fallback.style.top = '0';
-  fallback.style.width = '1px';
-  fallback.style.height = '1px';
-  fallback.style.opacity = '0';
-  topBar.appendChild(fallback);
+  fallback.setAttribute('aria-label', 'Guide text for manual copying');
+  fallback.hidden = true;
 
-  _container.appendChild(topBar);
+  copyControls.appendChild(copyBtn);
+  copyControls.appendChild(announcement);
+  copyControls.appendChild(fallback);
+  _container.appendChild(copyControls);
 
-  // ---- Guide body ---------------------------------------------------------
-  const body = document.createElement('div');
-  body.id = 'guide-body';
-  body.className = 'guide-body';
-  _container.appendChild(body);
+  // ---- Guide footer -------------------------------------------------------
+  const footer = document.createElement('footer');
+  footer.className = 'guide-footer';
+  footer.innerHTML = '<hr><p>Suggested starting point — fine-tune by eye.</p>';
+  footer.hidden = true;
+  _container.appendChild(footer);
 
   _copyBtn = copyBtn;
+  _copyAnnouncement = announcement;
   _fallbackTextarea = fallback;
+  _guideFooter = footer;
   _guideBody = body;
 }
 
@@ -318,40 +327,63 @@ async function handleCopy(): Promise<void> {
   const text = _lastPlainText;
   if (!text) return;
 
+  resetCopyFeedback();
+
   try {
     await navigator.clipboard.writeText(text);
-    flashCopyFeedback('Copied!');
+    showCopySuccess();
   } catch {
-    // Clipboard API denied — fall back to <textarea> select.
-    copyViaTextarea(text);
-    flashCopyFeedback('Copied!');
+    showCopyFallback(text);
   }
 }
 
-/** Select all text in the hidden <textarea> and invoke document.execCommand. */
-function copyViaTextarea(text: string): void {
-  if (!_fallbackTextarea) return;
-  _fallbackTextarea.value = text;
-  _fallbackTextarea.select();
-  try {
-    document.execCommand('copy');
-  } catch {
-    // execCommand unavailable — silent failure; the user can still select
-    // from the visible guide text.
-  }
-  _fallbackTextarea.value = '';
-}
-
-/** Briefly change the Copy button label to give feedback. */
-function flashCopyFeedback(label: string): void {
+/** Show successful-copy feedback, then restore the default button label. */
+function showCopySuccess(): void {
   if (!_copyBtn) return;
-  const original = _copyBtn.textContent ?? 'Copy';
-  _copyBtn.textContent = label;
-  _copyBtn.disabled = true;
-  setTimeout(() => {
+
+  _copyBtn.textContent = 'Copied!';
+  if (_copyAnnouncement) {
+    _copyAnnouncement.textContent = 'Guide copied to clipboard.';
+  }
+
+  _copyFeedbackTimer = setTimeout(() => {
     if (_copyBtn) {
-      _copyBtn.textContent = original;
+      _copyBtn.textContent = 'Copy guide';
       _copyBtn.disabled = _lastPlainText === '';
     }
-  }, 1500);
+    if (_copyAnnouncement) _copyAnnouncement.textContent = '';
+    _copyFeedbackTimer = null;
+  }, COPY_FEEDBACK_MS);
+}
+
+/** Reveal and select the serialized guide when clipboard writing fails. */
+function showCopyFallback(text: string): void {
+  if (!_copyBtn || !_fallbackTextarea) return;
+
+  _copyBtn.textContent = 'Select text above';
+  _fallbackTextarea.value = text;
+  _fallbackTextarea.hidden = false;
+  _fallbackTextarea.select();
+
+  if (_copyAnnouncement) {
+    _copyAnnouncement.textContent = 'Clipboard unavailable. Select the guide text and copy it manually.';
+  }
+}
+
+/** Clear Copy feedback and restore the initial control state. */
+function resetCopyFeedback(): void {
+  if (_copyFeedbackTimer !== null) {
+    clearTimeout(_copyFeedbackTimer);
+    _copyFeedbackTimer = null;
+  }
+
+  if (_copyBtn) {
+    _copyBtn.textContent = 'Copy guide';
+    _copyBtn.disabled = _lastPlainText === '';
+  }
+  if (_copyAnnouncement) _copyAnnouncement.textContent = '';
+  if (_fallbackTextarea) {
+    _fallbackTextarea.hidden = true;
+    _fallbackTextarea.value = '';
+  }
 }

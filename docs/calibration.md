@@ -16,13 +16,16 @@ an "uncalibrated" notice to every generated guide, as required by AGENTS.md §8.
 ## Measured slider ranges — `color balance rgb` module
 
 All values confirmed against the darktable 5.6 UI and source
-(`src/iop/colorbalancergb.c`). Ranges apply equally to the **shadows lift**,
-**power** (midtones), and **highlights gain** rows on the **4 ways** tab.
+(`src/iop/colorbalancergb.c`). Hue and luminance ranges apply equally to the
+**shadows lift**, **power** (midtones), and **highlights gain** rows on the
+**4 ways** tab; chroma has a different maximum for each control.
 
 | Slider | Min | Max | Unit | Notes |
 |---|---|---|---|---|
 | **Hue** | −180 | 180 | ° | Module-internal hue wheel; not identical to HSL hue. Must be mapped via `DT_HUE_LUT`. |
-| **Chroma** | 0 | 25 | % | Effect is strong at low values; use a conservative mapping curve. |
+| **Shadows lift chroma** | 0 | 50 | % | Use a conservative mapping curve. |
+| **Power chroma** | 0 | 10 | % | Applies to the midtones/power row. |
+| **Highlights gain chroma** | 0 | 20 | % | Effect is strong at low values. |
 | **Luminance** | −50 | 50 | % | Per-zone luminance adjustment. |
 
 ### Masks tab
@@ -57,9 +60,9 @@ They require hands-on measurement:
 4. Record the (darktable input hue → observed HSL hue) pair for each step.
 5. Repeat for the full 0–360° sweep; repeat for the highlights gain row to
    confirm symmetry.
-6. For chroma: at a fixed hue, vary chroma from 0 to 25 in steps of 5 and
-   measure the resulting HSL saturation change. Record (HSL saturation → dt
-   chroma) pairs.
+6. For chroma: at a fixed hue, sweep each control across its own range
+   (shadows lift 0–50%, power 0–10%, highlights gain 0–20%) and measure the
+   resulting HSL saturation change. Record (HSL saturation → dt chroma) pairs.
 7. Populate `DT_HUE_LUT` and `DT_CHROMA_CURVE` in `src/lib/constants.ts` with
    the measured pairs and remove the `// TODO(calibration)` markers.
 8. Verify `srgbToLinear` grey-fulcrum results against the default 18.45% by

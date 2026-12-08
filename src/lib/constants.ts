@@ -94,6 +94,13 @@ export const REFINE_MIN_DELTA_DEG = 15;
 export const REFINE_MAX_ITEMS = 3;
 
 // ---------------------------------------------------------------------------
+// Guide UI timing
+// ---------------------------------------------------------------------------
+
+/** How long the Copy button shows successful-copy feedback. */
+export const COPY_FEEDBACK_MS = 2000;
+
+// ---------------------------------------------------------------------------
 // Tonal correction luminance nudges (guide §7.1)
 // ---------------------------------------------------------------------------
 
@@ -116,8 +123,12 @@ export const FALLOFF_MAX = 50;
 export const DT_RANGES = {
   /** Hue wheel on the 4 ways tab (degrees). Not identical to HSL hue. */
   hue:               { min: -180, max: 180 },
-  /** Chroma on the 4 ways tab (%). Effect is strong at low values. */
-  chroma:            { min: 0,    max: 25  },
+  /** Chroma limits differ for each 4 ways control. */
+  chroma: {
+    shadows:    { min: 0, max: 50 },  // shadows lift
+    mids:       { min: 0, max: 10 },  // power
+    highlights: { min: 0, max: 20 },  // highlights gain
+  },
   /** Luminance on the 4 ways tab (%). */
   luminance:         { min: -50,  max: 50  },
   /** Grey fulcrum on the masks tab (%). darktable default: 18.45 %. */
@@ -164,5 +175,8 @@ export const DT_CHROMA_CURVE: Array<[number, number]> = [
   [100, 25],
 ];
 
-/** Maximum darktable chroma value (%). Matches DT_RANGES.chroma.max. */
+/**
+ * Maximum chroma emitted by the conservative, uncalibrated shared curve.
+ * Actual darktable slider limits are zone-specific in DT_RANGES.chroma.
+ */
 export const DT_CHROMA_MAX = 25;

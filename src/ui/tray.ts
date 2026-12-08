@@ -32,6 +32,18 @@ let _onStateChange: ((state: AppState) => void) | null = null;
 /** Live reference to the app state (updated by render()). */
 let _state: AppState | null = null;
 
+/** Whether worker analysis is currently running. */
+let _loading = false;
+
+/** Whether an image has been loaded and manual picking is available. */
+let _imageLoaded = false;
+
+/** Timer id for auto-hiding the tray-full notice. */
+let _noticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+const TRAY_FULL_MESSAGE = '5 colors maximum — remove one to pick another.';
+const NOTICE_DURATION_MS = 3000;
+
 /** IDs of sections to gate. Used for DOM lookup on each render. */
 const GATED_SECTION_IDS = [
   'harmony-section',
@@ -79,18 +91,57 @@ export function render(state: AppState): void {
   }
   if (!_listEl) return;
 
-  // Clear existing items and rebuild.
+  // Clear existing items and rebuild. Worker analysis temporarily replaces
+  // the swatches with three same-size placeholders.
   _listEl.textContent = '';
+  _listEl.setAttribute('aria-busy', String(_loading));
 
-  for (const color of state.colors) {
-    _listEl.appendChild(buildSwatchItem(color));
+  if (_loading) {
+    for (let i = 0; i < 3; i += 1) {
+      _listEl.appendChild(buildSkeletonItem());
+    }
+  } else {
+    for (const color of state.colors) {
+      _listEl.appendChild(buildSwatchItem(color));
+    }
   }
 
   // Show/hide empty-state hint.
-  updateEmptyHint(state.colors.length);
+  updateEmptyHint(state.colors.length, _loading);
 
   // Apply or lift the downstream gate.
   applyGate(state.colors.length);
+}
+
+/** Show or hide the loading skeleton while the analysis Worker runs. */
+export function setLoading(loading: boolean): void {
+  _loading = loading;
+  if (_state) render(_state);
+}
+
+/** Show the manual-picking hint once an image is available. */
+export function setImageLoaded(loaded: boolean): void {
+  _imageLoaded = loaded;
+  if (!_container) return;
+  const hint = _container.querySelector<HTMLParagraphElement>('p.dim');
+  if (hint) hint.hidden = !loaded;
+}
+
+/** Show the tray-full notice below the list for three seconds. */
+export function showTrayFullNotice(): void {
+  if (!_container) return;
+
+  const notice = _container.querySelector<HTMLParagraphElement>('p.notice');
+  if (!notice) return;
+
+  notice.textContent = TRAY_FULL_MESSAGE;
+  notice.hidden = false;
+
+  if (_noticeTimer !== null) clearTimeout(_noticeTimer);
+  _noticeTimer = setTimeout(() => {
+    notice.hidden = true;
+    _noticeTimer = null;
+  }, NOTICE_DURATION_MS);
 }
 
 // ---------------------------------------------------------------------------
@@ -104,23 +155,42 @@ export function render(state: AppState): void {
 function ensureSection(): void {
   if (!_container) return;
 
-  if (!_container.querySelector('ul.color-tray')) {
+  if (!_container.querySelector('h2')) {
     const heading = document.createElement('h2');
     heading.textContent = '2 — Colors';
+    _container.appendChild(heading);
+  }
 
+  if (!_container.querySelector('.tray-empty-hint')) {
     const hint = document.createElement('p');
     hint.className = 'tray-empty-hint';
     hint.textContent = 'Upload an image, then click the canvas or run auto-extraction to add colors (3–5 needed).';
+    _container.appendChild(hint);
+  }
 
-    const list = document.createElement('ul');
+  let list = _container.querySelector<HTMLUListElement>('ul.color-tray');
+  if (!list) {
+    list = document.createElement('ul');
     list.className = 'color-tray';
     list.setAttribute('aria-label', 'Color tray');
-
-    _container.appendChild(heading);
-    _container.appendChild(hint);
     _container.appendChild(list);
+  }
+  _listEl = list;
 
-    _listEl = list;
+  if (!_container.querySelector('p.notice')) {
+    const notice = document.createElement('p');
+    notice.className = 'notice';
+    notice.setAttribute('aria-live', 'polite');
+    notice.hidden = true;
+    _container.appendChild(notice);
+  }
+
+  if (!_container.querySelector('p.dim')) {
+    const hint = document.createElement('p');
+    hint.className = 'dim';
+    hint.textContent = 'Click the image above to pick colors manually.';
+    hint.hidden = !_imageLoaded;
+    _container.appendChild(hint);
   }
 }
 
@@ -139,33 +209,35 @@ function buildSwatchItem(color: PickedColor): HTMLLIElement {
   li.className = 'tray-item';
   li.dataset.colorId = color.id;
 
+  const colorName = approximateColorName(color.hsl);
+
   // ---- Color swatch --------------------------------------------------------
-  const swatch = document.createElement('span');
-  swatch.className = 'tray-swatch';
-  swatch.style.backgroundColor = color.hex;
+  const swatch = document.createElement('div');
+  swatch.className = 'swatch-color';
+  swatch.style.background = color.hex;
   swatch.setAttribute('aria-hidden', 'true');
 
   // ---- Hex value -----------------------------------------------------------
   const hexSpan = document.createElement('span');
-  hexSpan.className = 'tray-hex';
+  hexSpan.className = 'swatch-hex';
   hexSpan.textContent = color.hex;
 
   // ---- Approximate color name ---------------------------------------------
   const nameSpan = document.createElement('span');
-  nameSpan.className = 'tray-name';
-  nameSpan.textContent = approximateColorName(color.hsl);
+  nameSpan.className = 'swatch-name';
+  nameSpan.textContent = colorName;
 
   // ---- Source badge --------------------------------------------------------
   const badge = document.createElement('span');
-  badge.className = `tray-badge tray-badge--${color.source}`;
+  badge.className = `badge badge--${color.source}`;
   badge.textContent = color.source;
   badge.setAttribute('aria-label', `Source: ${color.source}`);
 
   // ---- Remove button -------------------------------------------------------
   const removeBtn = document.createElement('button');
   removeBtn.type = 'button';
-  removeBtn.className = 'tray-remove';
-  removeBtn.setAttribute('aria-label', `Remove ${color.hex} (${approximateColorName(color.hsl)})`);
+  removeBtn.className = 'swatch-remove';
+  removeBtn.setAttribute('aria-label', `Remove ${colorName}`);
   removeBtn.textContent = '×';
   removeBtn.addEventListener('click', () => handleRemove(color.id));
 
@@ -176,6 +248,14 @@ function buildSwatchItem(color: PickedColor): HTMLLIElement {
   li.appendChild(badge);
   li.appendChild(removeBtn);
 
+  return li;
+}
+
+/** Build one placeholder shown in place of swatches during analysis. */
+function buildSkeletonItem(): HTMLLIElement {
+  const li = document.createElement('li');
+  li.className = 'swatch-skeleton';
+  li.setAttribute('aria-hidden', 'true');
   return li;
 }
 
@@ -267,9 +347,9 @@ function setGated(section: HTMLElement, disabled: boolean): void {
 // Empty-state hint
 // ---------------------------------------------------------------------------
 
-function updateEmptyHint(colorCount: number): void {
+function updateEmptyHint(colorCount: number, loading: boolean): void {
   if (!_container) return;
   const hint = _container.querySelector<HTMLElement>('.tray-empty-hint');
   if (!hint) return;
-  hint.style.display = colorCount === 0 ? '' : 'none';
+  hint.style.display = colorCount === 0 && !loading ? '' : 'none';
 }

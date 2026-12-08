@@ -106,24 +106,38 @@ describe('hslHueToDtHue', () => {
 // ---------------------------------------------------------------------------
 
 describe('dtChroma', () => {
-  it('saturation 0 → chroma 0', () => {
-    expect(dtChroma(0)).toBeCloseTo(0, 5);
+  it('saturation 0 → chroma 0 in every zone', () => {
+    for (const zone of zones) {
+      expect(dtChroma(0, zone)).toBeCloseTo(0, 5);
+    }
   });
 
-  it('saturation 100 → chroma 25 (DT_CHROMA_MAX)', () => {
-    expect(dtChroma(100)).toBeCloseTo(25, 5);
+  it('shadows retain the conservative shared-curve maximum of 25', () => {
+    expect(dtChroma(100, 'shadows')).toBeCloseTo(25, 5);
   });
 
-  it('saturation 50 → chroma 12.5 (linear midpoint)', () => {
-    expect(dtChroma(50)).toBeCloseTo(12.5, 4);
+  it('power is capped at 10', () => {
+    expect(dtChroma(100, 'mids')).toBeCloseTo(10, 5);
   });
 
-  it('never exceeds DT_RANGES.chroma.max', () => {
-    expect(dtChroma(200)).toBeLessThanOrEqual(DT_RANGES.chroma.max);
+  it('highlights gain is capped at 20', () => {
+    expect(dtChroma(100, 'highlights')).toBeCloseTo(20, 5);
+  });
+
+  it('saturation 50 → shadows chroma 12.5 (linear midpoint)', () => {
+    expect(dtChroma(50, 'shadows')).toBeCloseTo(12.5, 4);
+  });
+
+  it('never exceeds the selected zone limit', () => {
+    for (const zone of zones) {
+      expect(dtChroma(200, zone)).toBeLessThanOrEqual(DT_RANGES.chroma[zone].max);
+    }
   });
 
   it('never goes below 0', () => {
-    expect(dtChroma(-10)).toBeGreaterThanOrEqual(0);
+    for (const zone of zones) {
+      expect(dtChroma(-10, zone)).toBeGreaterThanOrEqual(0);
+    }
   });
 });
 
@@ -304,12 +318,16 @@ describe('mapToDtGrade — extreme inputs', () => {
     }
   });
 
-  it('all zone chromas within DT_RANGES.chroma', () => {
+  it('all zone chromas within their zone-specific DT_RANGES.chroma', () => {
     const grade = mapToDtGrade(extremeZones, extremeAnalysis, 100, 100, true);
     for (const zone of zones) {
-      expect(grade.zones[zone as Zone].chroma).toBeGreaterThanOrEqual(DT_RANGES.chroma.min);
-      expect(grade.zones[zone as Zone].chroma).toBeLessThanOrEqual(DT_RANGES.chroma.max);
+      const range = DT_RANGES.chroma[zone];
+      expect(grade.zones[zone].chroma).toBeGreaterThanOrEqual(range.min);
+      expect(grade.zones[zone].chroma).toBeLessThanOrEqual(range.max);
     }
+    expect(grade.zones.shadows.chroma).toBe(25);
+    expect(grade.zones.mids.chroma).toBe(10);
+    expect(grade.zones.highlights.chroma).toBe(20);
   });
 
   it('all zone luminances within DT_RANGES.luminance', () => {
@@ -369,11 +387,12 @@ describe('Property: mapToDtGrade outputs always within DT_RANGES', () => {
 
       // Zone fields
       for (const zone of zones) {
-        const z = grade.zones[zone as Zone];
+        const z = grade.zones[zone];
+        const chromaRange = DT_RANGES.chroma[zone];
         expect(z.hue).toBeGreaterThanOrEqual(DT_RANGES.hue.min);
         expect(z.hue).toBeLessThanOrEqual(DT_RANGES.hue.max);
-        expect(z.chroma).toBeGreaterThanOrEqual(DT_RANGES.chroma.min);
-        expect(z.chroma).toBeLessThanOrEqual(DT_RANGES.chroma.max);
+        expect(z.chroma).toBeGreaterThanOrEqual(chromaRange.min);
+        expect(z.chroma).toBeLessThanOrEqual(chromaRange.max);
         expect(z.luminance).toBeGreaterThanOrEqual(DT_RANGES.luminance.min);
         expect(z.luminance).toBeLessThanOrEqual(DT_RANGES.luminance.max);
       }

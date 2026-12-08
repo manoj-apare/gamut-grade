@@ -132,11 +132,8 @@ function ensureSection(state: AppState): void {
 
   // ---- Tonal correction checkbox (Requirement 11.3) -----------------------
   if (!_container.querySelector('#tonal-correction')) {
-    const checkRow = document.createElement('div');
-    checkRow.className = 'control-row control-row--checkbox';
-
     const checkLabel = document.createElement('label');
-    checkLabel.className = 'control-checkbox-label';
+    checkLabel.className = 'control-checkbox';
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
@@ -148,8 +145,7 @@ function ensureSection(state: AppState): void {
 
     checkLabel.appendChild(checkbox);
     checkLabel.appendChild(document.createTextNode(' Tonal correction'));
-    checkRow.appendChild(checkLabel);
-    _container.appendChild(checkRow);
+    _container.appendChild(checkLabel);
   }
 }
 
@@ -222,7 +218,8 @@ function buildRangeRow(opts: RangeRowOptions): HTMLDivElement {
   const output = document.createElement('output');
   output.id = opts.outputId;
   output.className = 'control-value';
-  output.htmlFor = opts.id;
+  output.setAttribute('for', opts.id);
+  output.setAttribute('aria-live', 'polite');
   output.textContent = String(opts.value);
 
   input.addEventListener('input', () => {
