@@ -239,7 +239,12 @@ function buildSection3FourWaysTab(
     ? '\n  ⚠ Skin-tone caution: add a drawn or parametric mask to exclude skin tones.'
     : '';
 
-  const plain = ['4 ways tab:', ...plainRows, skinPlain].join('\n');
+  const plain = [
+    '4 ways tab:',
+    ...plainRows,
+    '  Note: Power is not masked — a midtone tint may bleed into shadows and highlights.',
+    skinPlain,
+  ].join('\n');
 
   return { title: '4 ways tab', body, plain };
 }
