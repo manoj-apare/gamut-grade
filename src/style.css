@@ -639,7 +639,6 @@ ul.color-tray {
 .canvas-frame {
   background: var(--surface);
   padding: 8px;
-  border: 3px solid var(--accent);
   display: block;
   width: 100%;
   box-sizing: border-box;
