@@ -370,6 +370,12 @@ ul.color-tray {
   line-height: 1.6;
 }
 
+.guide-section .guide-body-section {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: var(--space-xs) var(--space-md);
+}
+
 .guide-section .guide-body p,
 .guide-section .guide-body ul,
 .guide-section .guide-body ol {
@@ -388,6 +394,7 @@ ul.color-tray {
 .guide-section .guide-body h4 {
   margin-top: var(--space-sm);
   margin-bottom: var(--space-xs);
+  padding-left: var(--space-md);
 }
 
 /* Darktable field/value pairs */

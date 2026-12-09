@@ -156,16 +156,16 @@ function buildSection2MasksTab(grade: DtGrade): GuideSection {
   const body = [
     '<p>In the <strong>masks tab</strong>:</p>',
     '<ul>',
-    `<li><strong>Grey fulcrum:</strong> ${esc(fulcrum)}</li>`,
     `<li><strong>Shadows fall-off:</strong> ${esc(shadowsFO)}</li>`,
+    `<li><strong>Mask middle-gray fulcrum:</strong> ${esc(fulcrum)}</li>`,
     `<li><strong>Highlights fall-off:</strong> ${esc(highFO)}</li>`,
     '</ul>',
   ].join('\n');
 
   const plain = [
     'Masks tab:',
-    `  Grey fulcrum: ${fulcrum}`,
     `  Shadows fall-off: ${shadowsFO}`,
+    `  Mask middle-gray fulcrum: ${fulcrum}`,
     `  Highlights fall-off: ${highFO}`,
   ].join('\n');
 
@@ -184,24 +184,18 @@ function buildSection3FourWaysTab(
       plainLabel: 'Shadows lift',
       zoneName: 'shadows',
       zone: shadows,
-      caveat: '',
     },
     {
       label: 'Highlights gain',
       plainLabel: 'Highlights gain',
       zoneName: 'highlights',
       zone: highlights,
-      caveat: '',
     },
     {
       label: 'Power',
       plainLabel: 'Power (midtones)',
       zoneName: 'mids',
       zone: mids,
-      caveat:
-        '<p><em>Note: Power is not masked — a midtone tint may bleed into shadows and highlights.</em></p>',
-      caveatPlain:
-        '  (Note: Power is not masked — midtone tint may bleed into shadows/highlights.)',
     },
   ] as const;
 
@@ -210,13 +204,14 @@ function buildSection3FourWaysTab(
     const c = fmtChroma(row.zone.chroma, row.zoneName);
     const l = fmtLum(row.zone.luminance);
     return [
+      '<div class="guide-body-row">',
       `<h4>${esc(row.label)}</h4>`,
       '<dl class="value-list">',
       `<dt>Hue</dt><dd>${esc(h)}</dd>`,
       `<dt>Chroma</dt><dd>${esc(c)}</dd>`,
       `<dt>Luminance</dt><dd>${esc(l)}</dd>`,
       '</dl>',
-      row.caveat,
+      '</div>',
     ].join('\n');
   });
 
@@ -226,7 +221,10 @@ function buildSection3FourWaysTab(
 
   const body = [
     '<p>In the <strong>4 ways tab</strong>:</p>',
+    '<div class="guide-body-section">',
     ...bodyRows,
+    '</div>',
+    '<p><em>Note: Power is not masked — a midtone tint may bleed into shadows and highlights.</em></p>',
     skinLine,
   ].join('\n');
 
@@ -234,8 +232,7 @@ function buildSection3FourWaysTab(
     const h = fmtHue(row.zone.hue);
     const c = fmtChroma(row.zone.chroma, row.zoneName);
     const l = fmtLum(row.zone.luminance);
-    const caveatText = 'caveatPlain' in row ? `\n${row.caveatPlain}` : '';
-    return `  ${row.plainLabel}: hue ${h}, chroma ${c}, luminance ${l}${caveatText}`;
+    return `  ${row.plainLabel}: hue ${h}, chroma ${c}, luminance ${l}`;
   });
 
   const skinPlain = skinBandWarning
