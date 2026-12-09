@@ -20,7 +20,9 @@ Never word it otherwise anywhere in the UI or the generated guide.
 
 - Writing `.dtstyle` / XMP / sidecar files (darktable module params are opaque
   binary blobs; don't attempt to generate them).
-- Nikon NX Studio and Lightroom output. They are not targets for this app.
+- Nikon NX Studio output. Lightroom Classic guide output is an approved,
+  not-yet-implemented extension (see §17); Lightroom cloud/mobile instructions
+  and Lightroom preset/XMP export remain out of scope.
 - Pixel-accurate emulation of darktable's pipeline. An approximate preview is
   an optional later milestone (see §14), never a promise of matching output.
 - A Color Blender-style per-hue numeric table. `color balance rgb` has no
@@ -441,8 +443,12 @@ vite.config.ts
    assignment.
 4. **darktable mapping + guide**: `darktableMap.ts`, `guide.ts`, guide panel,
    Copy, skin caution, `color zones` advice.
-5. **Polish + deploy**: theme, mobile touch, a11y/contrast, GitHub Pages.
-6. **Optional later**: approximate before/after preview on the canvas, clearly
+5. **Lightroom Classic guide output (planned)**: add the output selector,
+   separate Lightroom mapping and guide, tests, and calibration notes described
+   in §17. This is not implemented yet; darktable remains the only output until
+   this milestone lands.
+6. **Polish + deploy**: theme, mobile touch, a11y/contrast, GitHub Pages.
+7. **Optional later**: approximate before/after preview on the canvas, clearly
    labeled approximate.
 
 Milestones 1–3 can proceed with identity hue/chroma conversion, but the app
@@ -527,3 +533,243 @@ after deploy almost always means `base` doesn't match the repo name.
 - Do not add a framework, state library, or extra dependencies "to improve"
   the stack without discussing first.
 - Do not let `vite.config.ts`'s `base` drift from the repo name.
+
+## 17. Planned — Lightroom Classic guide output
+
+**Status: approved plan, not implemented.** Until this milestone is completed,
+the app remains darktable-only and the existing darktable behavior is the
+baseline that must not regress. This section authorizes Lightroom Classic
+**guide text only**; it does not authorize Lightroom cloud/mobile instructions,
+presets, XMP/sidecar export, or pixel-accurate Lightroom emulation.
+
+### 17.1 Output selection and state
+
+Add a target-specific output option while keeping **darktable 5.6 as the
+default**:
+
+```ts
+type GuideTarget = "darktable" | "lightroom";
+
+// Add to AppState:
+guideTarget: GuideTarget; // initial value: "darktable"
+```
+
+- Add a native `<select>` labeled **Guide output** at the top of the existing
+  Guide section, with options **darktable 5.6** and **Lightroom Classic**.
+- Use the existing single state object and debounced guide re-render. Do not add
+  a route, tab, modal, state library, or custom dropdown.
+- Changing the output target only re-derives and re-renders the guide and Copy
+  text. It must **not** re-run the worker, re-read the image, change the tray,
+  or change the selected harmony.
+- Preserve colors, harmony, Strength, Softness, and Tonal correction when
+  switching targets.
+
+### 17.2 Separate Lightroom model and modules
+
+Do not reuse `DtGrade` or pass darktable values into a Lightroom guide. Add:
+
+```ts
+type LrZoneValues = {
+  hue: number;         // degrees, Lightroom Classic Color Grading
+  saturation: number;  // %, Lightroom Classic Color Grading
+  luminance: number;   // %, Lightroom Classic Color Grading
+};
+
+type LrGrade = {
+  zones: Record<Zone, LrZoneValues>;
+  blending: number;    // global, %
+  balance: number;     // global, %
+};
+```
+
+Planned new files:
+
+- `src/lib/lightroomMap.ts` — pure HSL/analysis/slider → `LrGrade` mapping.
+- `src/lib/lightroomGuide.ts` — pure `LrGrade` → `GuideSection[]` builder.
+- `tests/lightroomMap.test.ts` and `tests/lightroomGuide.test.ts`.
+- `docs/lightroom-calibration.md` — verified UI ranges, mapping rationale, and
+  calibration status/findings.
+
+Reuse the existing `GuideSection` shape, plain-text serializer, Copy button and
+clipboard fallback, zone-swatch preamble, and harmony explanation. Shared guide
+helpers may be extracted into a neutral module, but preserve the existing
+`guide.ts` public API and darktable output unless a deliberate compatibility
+change is documented.
+
+The worker request/result types, `AnalysisResult`, the analysis fallback's
+`shadowT`/`highlightT` shape, histogram, and K-Means code stay unchanged.
+Lightroom mapping consumes the same zone colors and analysis thresholds as the
+darktable path. No new dependency is needed.
+
+### 17.3 Lightroom Classic mapping
+
+Add Lightroom-specific ranges, curves, and heuristic constants to
+`constants.ts`; do not inline their multipliers, offsets, thresholds, or limits
+in mapping/UI code. Planned real-control ranges are:
+
+- Hue: `0..360` degrees (0 and 360 are the same wheel position).
+- Saturation: `0..100` %.
+- Luminance: `−100..100` %.
+- Blending: `0..100` %, global.
+- Balance: `−100..100` %, global.
+
+Confirm these ranges against the target Lightroom Classic UI and record them in
+`docs/lightroom-calibration.md` before treating them as verified.
+
+Map values as follows:
+
+1. **Zones** — internal shadow/midtone/highlight zone colors map to Lightroom
+   Classic Color Grading's **Shadows**, **Midtones**, and **Highlights**
+   controls. Lightroom has a dedicated Midtones control, so do not copy the
+   darktable Power caveat.
+2. **Hue** — use a separate `LR_HUE_LUT` and normalize circularly to `[0, 360)`.
+   It may ship as an identity placeholder initially, but must have a
+   `TODO(calibration)` marker and a visible approximate/uncalibrated notice.
+   Never run Lightroom output through `DT_HUE_LUT` or clamp it to darktable's
+   `−180..180` range.
+3. **Saturation** — convert HSL saturation through a separate
+   `LR_SATURATION_CURVE`, then apply Strength once:
+
+   ```
+   saturation = clamp(
+     lrSaturation(zoneColor.s) × (strength / 100),
+     LR_RANGES.saturation
+   )
+   ```
+
+   The initial curve may be identity only while explicitly labeled approximate.
+4. **Luminance** — default to `0`. When Tonal correction is enabled, calculate a
+   conservative target-specific nudge toward the zone's expected tonal range,
+   then apply the same Strength factor once:
+
+   ```
+   luminance = clamp(
+     lrLuminanceNudge(zone, zoneColor, tonalCorrection) × (strength / 100),
+     LR_RANGES.luminance
+   )
+   ```
+
+   Keep the initial nudge within dedicated `LR_LUMINANCE_NUDGE_MIN..MAX`
+   constants (conservatively around ±20), independently of darktable's ranges.
+5. **Softness → Blending** — map Softness directly to global Blending and clamp
+   to `LR_RANGES.blending`. Do not invent per-zone Blending values or emit
+   darktable fall-offs.
+6. **Thresholds → Balance** — use the same analysis midpoint as the darktable
+   path, but do not reuse the sRGB-to-linear grey-fulcrum conversion:
+
+   ```
+   midpoint = (shadowT + highlightT) / 2              // 0–255
+   balance  = clamp(
+     (midpoint / 255 − LR_BALANCE_NEUTRAL) × LR_BALANCE_SCALE,
+     LR_RANGES.balance
+   )
+   ```
+
+   The initial documented heuristic uses `LR_BALANCE_NEUTRAL = 0.5` and
+   `LR_BALANCE_SCALE = 200`: darker image midpoints produce negative Balance,
+   brighter midpoints positive Balance, and a display-midpoint produces about
+   zero. Keep these as named constants so calibration can replace them.
+7. **Strength** — Lightroom Classic Color Grading has no module-opacity
+   equivalent. Strength is therefore baked into Saturation and any nonzero
+   tonal-correction Luminance as specified above. Do not add a separate opacity
+   field or scale the values a second time in the guide/UI.
+
+All mapping functions remain pure and deterministic. Clamp at the mapping
+boundary and again before display where the existing guide pattern does so;
+round only for display. `LR_IS_CALIBRATED` must be independent of darktable's
+`IS_CALIBRATED`.
+
+### 17.4 Lightroom guide content and omissions
+
+Build a Lightroom-specific ordered guide with this main flow:
+
+1. **Before you start** — open Lightroom Classic, enter **Develop**, and open
+   **Color Grading**. Include the shared swatches/harmony preamble and the
+   approximate/uncalibrated notice while required.
+2. **Color Grading** — Shadows, Midtones, and Highlights, each with Hue °,
+   Saturation %, and Luminance %. Values already include Strength.
+3. **Blending and Balance** — the two global values from §17.3.
+4. **Lightroom differences** — briefly explain that Strength is already applied
+   and that Lightroom has no direct equivalents for the darktable fulcrums,
+   fall-offs, or module opacity.
+5. **Footer** — exactly "Suggested starting point — fine-tune by eye."
+
+Do not emit empty placeholder sections. In particular, do **not** copy these
+darktable-only instructions into the Lightroom guide:
+
+- `color balance rgb`, white fulcrum, or grey fulcrum setup;
+- shadows/highlights fall-offs or module opacity;
+- Power/midtone-bleed warnings;
+- second module instances or parametric luminance masks;
+- numeric `color zones` refinement sentences.
+
+Do not silently pretend unsupported conversions are exact. The Lightroom guide
+and UI note must make the Strength treatment and omitted darktable-only steps
+clear without presenting Balance/Blending as pixel-equivalent replacements.
+
+For skin tones, use the final Lightroom hue and a Lightroom-specific saturation
+threshold constant, not `SKIN_CHROMA_MODERATE`. Advice must acknowledge that
+Color Grading is global and cannot be masked directly. Suggest reducing the
+relevant Saturation or using a masked local adjustment to correct skin by eye;
+do not claim that a drawn/parametric mask can exclude skin from the global
+Color Grading panel.
+
+Every numeric field remains an integer unless the verified Lightroom control
+requires a decimal. Keep all values within their target ranges and retain the
+"suggested starting point" wording in HTML and copied plain text.
+
+### 17.5 Integration boundaries
+
+- Branch in `guide-panel.ts` after the shared zone assignment/harmony step:
+  darktable uses `mapToDtGrade` + `buildGuide`; Lightroom uses
+  `mapToLrGrade` + the Lightroom guide builder.
+- Keep target-specific context assembly separate. The current darktable skin
+  check, chroma fields, and `color zones` refinement builder must not receive an
+  `LrGrade` or be reused merely because both outputs contain hues.
+- Reuse the common section renderer and serializer so Copy and its textarea
+  fallback always contain the currently selected target's guide.
+- Update the Strength help text or guide note so users understand its
+  target-specific behavior; leave the darktable Strength → opacity behavior
+  unchanged.
+- Keep the Guide section's existing gating and responsive/native-control
+  conventions. The selector must remain keyboard accessible and usable on
+  mobile.
+
+### 17.6 Tests and acceptance checks
+
+Add pure unit/property coverage for Lightroom and retain every existing
+darktable test as regression coverage:
+
+- Hue normalization/wraparound, including values near `0/360`, and no
+  darktable-range leakage.
+- Saturation and Luminance at Strength `0`, `50`, and `100`; Strength is applied
+  exactly once; Luminance is zero when Tonal correction is off.
+- Blending tracks Softness; Balance responds correctly to low-key, midpoint,
+  and high-key thresholds; extreme inputs clamp to every Lightroom range.
+- Lightroom guide section order, stable labels, integer/unit formatting,
+  swatches/harmony preamble, approximate notice, and exact footer.
+- Lightroom HTML and copied text contain Color Grading, Shadows, Midtones,
+  Highlights, Blending, and Balance, and provide no darktable-only setup or
+  value steps for its module, fulcrums, fall-offs, opacity, Power, second
+  instances, or `color zones`. The explicit Lightroom differences note may name
+  unsupported controls when explaining their omission.
+- Skin-tone wording appears only under the intended Lightroom conditions and
+  never claims the global Color Grading panel can be masked.
+- Existing darktable mapping and guide snapshots/assertions remain unchanged.
+
+Manual acceptance checks:
+
+1. A fresh session still defaults to darktable and produces the same guide as
+   before for identical inputs.
+2. Switching to Lightroom Classic preserves all current inputs, updates the
+   visible guide and Copy text, and causes no worker analysis request.
+3. Switching back restores the darktable guide without changing settings.
+4. Clipboard success and manual-copy fallback both copy only the selected
+   target's guide.
+5. `npm test` and `npm run build` pass.
+
+When the feature is implemented, revise the darktable-only wording and planned
+file/data-model lists elsewhere in this document, remove the "not implemented"
+status, and keep `docs/lightroom-calibration.md` accurate. Do not claim either
+target is calibrated or exact until its corresponding calibration work is
+actually complete.
